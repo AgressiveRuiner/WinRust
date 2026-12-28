@@ -65,7 +65,7 @@ pub(super) unsafe fn axis_len() -> i32 {
 
 /// Gap under the floating dock.
 pub(super) fn dock_gap() -> i32 {
-    if mac_dock() { sc(4) } else if dock() { sc(8) } else { 0 }
+    if mac_dock() { sc(4) } else if dock() { dockfill::between(sc(8), 0, dockfill::amount()) } else { 0 }
 }
 
 /// Screen x and width of the bar: the whole screen, the dock, or a centered bar sized to its contents.
@@ -77,6 +77,7 @@ pub(super) unsafe fn bar_x_w() -> (i32, i32) {
     } else if dock() {
         let default_w = (cx * 3 / 5).max(sc(720));
         let w = fit::dock_width(cx, default_w, fit_content_w(), sc(720), sc(240));
+        let w = dockfill::between(w, cx, dockfill::amount());
         (left + fit::centered_x(cx, w), w)
     } else if let Some(w) = fit_content_w() {
         let w = fit::fitted_width(cx, w, sc(240));

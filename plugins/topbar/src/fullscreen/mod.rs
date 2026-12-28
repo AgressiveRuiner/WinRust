@@ -28,7 +28,7 @@ pub(crate) use rules::{needs_fs_poll, shell_hook_checks_fullscreen};
 pub(crate) use rules::{back_to_own_window, left_for_real};
 #[cfg(test)]
 pub(crate) use exclusive::{quns_is_exclusive_fullscreen, quns_is_fullscreen};
-pub(crate) use dock::{bar_revealed, clear_bar_reveal, front_covers, fs_update, hide_delay, keep_in_place, toggle_bar_reveal};
+pub(crate) use dock::{bar_revealed, clear_bar_reveal, front_covers, fs_update, hide_delay, keep_in_place, toggle_bar_reveal, windows_in_front};
 #[cfg(test)]
 pub(crate) use dock::{in_the_way, hide_for_fullscreen};
 

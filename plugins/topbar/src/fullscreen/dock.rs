@@ -43,7 +43,7 @@ fn a_covered_bar_stays_hidden_while_another_monitor_has_the_focus() {
 
 /// The app windows from front to back: no minimized, hidden or other desktop's ones, and none that is always on top (it
 /// floats over the window in front).
-unsafe fn windows_in_front() -> impl Iterator<Item = HWND> {
+pub(crate) unsafe fn windows_in_front() -> impl Iterator<Item = HWND> {
     let first = GetTopWindow(null_mut());
     std::iter::successors((!first.is_null()).then_some(first), |&w| Some(GetWindow(w, GW_HWNDNEXT)).filter(|w| !w.is_null()))
         .take(400) // the order can change on the way: never an endless walk
@@ -183,6 +183,7 @@ pub(crate) unsafe fn fs_update(hwnd: HWND) {
     if DESK_HIDE.swap(desk, Relaxed) != desk {
         bar_anim(hwnd);
     }
+    dockfill::update(hwnd);
     if FULLSCREEN.swap(fs, Relaxed) != fs {
         island::wake(); // hides over a fullscreen app, comes back after it
         if fs {
@@ -218,7 +219,8 @@ pub(crate) unsafe fn fs_update(hwnd: HWND) {
 /// The dock is in the way of the window in front (one dragged down under it): it hides like over the
 /// desktop and comes back when the pointer touches the bottom edge.
 pub(super) unsafe fn dock_covered() -> bool {
-    if !dock() || mac_dock() {
+    // a stretched dock lies under the windows' edge: nothing is in its way
+    if !dock() || mac_dock() || dockfill::stretched() {
         return false;
     }
     let fg = GetForegroundWindow();

@@ -31,7 +31,9 @@ pub(super) unsafe fn place(hwnd: HWND) {
     // the macOS dock keeps its strip like a Mac's Dock: windows (maximized ones too) stop above it, nothing is covered
     // (or, with "full screen" chosen in Oxid's settings, floats over them: mac::fit_app then sizes the exceptions)
     let over = if mac_dock() { mac::floats() } else { dock() && opt(Opt::DockSpace) == 0 };
-    let strip = workarea::strip(bar_h(), dock_gap(), i18n::style::autohide() || over);
+    // a dock that stretches under a maximized window lies on the screen's edge then: the gap is not reserved
+    let gap = if dockfill::enabled() { 0 } else { dock_gap() };
+    let strip = workarea::strip(bar_h(), gap, i18n::style::autohide() || over);
     if vert() {
         let left = i18n::style::side() == i18n::style::Side::Left;
         ab.uEdge = if left { ABE_LEFT } else { ABE_RIGHT };
@@ -64,15 +66,9 @@ pub(super) unsafe fn place(hwnd: HWND) {
     BAR_WORK.set((work.left, work.top, work.right, work.bottom));
     set_work_area(work);
     let (x, w) = bar_x_w();
-    // the dock has rounded corners, the other styles are a plain strip. DWM smooths them; a window region is a 1-bit mask
-    // and left a staircase (#349), so the pill is only for Windows 10, which has no DWM rounding.
-    // The glass style cuts its own corners into the picture (liquid.rs), so Windows must not round the window as well:
-    // its smaller rounding and the shadow that comes with it showed as a faint second outline around the dock's ends.
-    let corner: i32 = if mac() || (dock() && style().square()) { 1 } else if dock() { 2 } else { 0 }; // DWMWA_WINDOW_CORNER_PREFERENCE: square / round / default
-    let dwm = DwmSetWindowAttribute(hwnd, 33, &corner as *const i32 as _, 4) == 0;
+    corners(hwnd, w);
     mac_glass(hwnd);
     liquid::aside(hwnd, mac_dock());
-    SetWindowRgn(hwnd, if dock() && !style().square() && !dwm { CreateRoundRectRgn(0, 0, w + 1, bar_h() + 1, bar_h(), bar_h()) } else { null_mut() }, 1);
     if vert() {
         SetWindowPos(hwnd, HWND_TOPMOST, bar_x(), my, bar_h(), cy, SWP_NOACTIVATE | SWP_NOZORDER);
     } else {
@@ -82,6 +78,18 @@ pub(super) unsafe fn place(hwnd: HWND) {
     }
     InvalidateRect(hwnd, null(), 0);
     second::sync();
+}
+
+/// The corners of a bar `w` wide: round for the floating dock, square once it stretches over the screen's width.
+pub(crate) unsafe fn corners(hwnd: HWND, w: i32) {
+    // the dock has rounded corners, the other styles are a plain strip. DWM smooths them; a window region is a 1-bit mask
+    // and left a staircase (#349), so the pill is only for Windows 10, which has no DWM rounding.
+    // The glass style cuts its own corners into the picture (liquid.rs), so Windows must not round the window as well:
+    // its smaller rounding and the shadow that comes with it showed as a faint second outline around the dock's ends.
+    let square = style().square() || dockfill::stretched();
+    let corner: i32 = if mac() || (dock() && square) { 1 } else if dock() { 2 } else { 0 }; // DWMWA_WINDOW_CORNER_PREFERENCE: square / round / default
+    let dwm = DwmSetWindowAttribute(hwnd, 33, &corner as *const i32 as _, 4) == 0;
+    SetWindowRgn(hwnd, if dock() && !square && !dwm { CreateRoundRectRgn(0, 0, w + 1, bar_h() + 1, bar_h(), bar_h()) } else { null_mut() }, 1);
 }
 
 /// The macOS style's frosted glass and hairline border on a bar or panel window, or neither in the other styles.

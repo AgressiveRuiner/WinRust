@@ -207,6 +207,7 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             InvalidateRect(hwnd, null(), 0);
         }
         _ if wp == 5 => bar_step(hwnd),
+        _ if wp == dockfill::FILL_TIMER => dockfill::step(hwnd),
         _ if wp == 8 => {
             // window events since the last look (win_event): one refresh for the whole burst; defer until a slide lands so
             // EnumWindows / WM_GETICON / multi-bar repaints do not hitch the bar animation

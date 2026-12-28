@@ -143,6 +143,12 @@ pub(super) unsafe fn position_rows() -> Vec<Row> {
             flip(Opt::DockSpace);
             relook(true);
         }));
+        if crate::opt(Opt::DockSpace) != 0 {
+            rows.push(toggle(t!("Под развёрнутым окном док растягивается на всю ширину", "The dock fills the whole width under a maximized window", ar: "يمتد Dock على كامل العرض أسفل النافذة المكبّرة", ja: "最大化したウィンドウの下ではドックを画面幅いっぱいに広げる", pt: "A doca ocupa toda a largura sob uma janela maximizada", zh: "窗口最大化时停靠栏铺满整个宽度", es: "El dock ocupa todo el ancho bajo una ventana maximizada", fr: "Le dock occupe toute la largeur sous une fenêtre agrandie", de: "Dock füllt unter einem maximierten Fenster die ganze Breite", tr: "Dock, ekranı kaplayan pencerenin altında tüm genişliğe yayılır", ko: "최대화된 창 아래에서 도크가 전체 너비로 늘어남", tw: "視窗最大化時 Dock 延展至整個寬度", uk: "Під розгорнутим вікном док розтягується на всю ширину"), crate::opt(Opt::DockFill) != 0, || {
+                flip(Opt::DockFill);
+                relook(true);
+            }));
+        }
     }
     rows
 }
