@@ -39,9 +39,44 @@ fn glide_part(ms: u64) -> f32 {
     1.0 - 0.7f32.powf(if ms > 100 { 1.0 } else { ms.min(50) as f32 / 16.0 })
 }
 
+const ARRIVE_MS: f32 = 280.0;
+
+thread_local! {
+    static ARRIVED: RefCell<Vec<(DragButton, u64)>> = const { RefCell::new(Vec::new()) }; // buttons that have just come to the row, and when
+    static FIRST: Cell<bool> = const { Cell::new(false) }; // the row is painted for the first time: nothing arrives then
+}
+
+/// The size of a new button's icon `ms` after it came: it grows out of its slot, a touch past its size and back.
+fn arrive_scale(ms: u64) -> f32 {
+    let t = (ms as f32 / ARRIVE_MS).min(1.0) - 1.0;
+    1.0 + 0.6 * (t * t * (2.2 * t + 1.2))
+}
+
+/// A button is still growing into the row.
+pub(crate) fn arriving() -> bool {
+    ARRIVED.with_borrow(|v| !v.is_empty())
+}
+
+/// The size of `key`'s icon as a part of the whole one; asks for another frame while it grows.
+pub(crate) unsafe fn arrival(key: Option<&DragButton>) -> f32 {
+    let Some(t0) = ARRIVED.with_borrow(|v| v.iter().find(|(k, _)| Some(k) == key).map(|e| e.1)) else { return 1.0 };
+    BUSY.set(true);
+    arrive_scale(now_ms().saturating_sub(t0))
+}
+
+#[test]
+fn a_new_icon_grows_to_exactly_its_size() {
+    assert!((arrive_scale(0) - 0.4).abs() < 0.001);
+    assert_eq!((arrive_scale(280), arrive_scale(5000)), (1.0, 1.0));
+    let top = (0..280).map(arrive_scale).fold(0.0, f32::max);
+    assert!((1.01..1.08).contains(&top), "{top}");
+}
+
 /// Once per painted row, before its `slide_x` calls: all buttons of a frame take the same step.
 pub(crate) unsafe fn glide_frame() {
     let now = now_ms();
+    FIRST.set(SLIDE.with_borrow(|v| v.is_empty()));
+    ARRIVED.with_borrow_mut(|v| v.retain(|(_, t0)| now.saturating_sub(*t0) < ARRIVE_MS as u64));
     GLIDE.set((now, glide_part(now.saturating_sub(GLIDE.get().0))));
 }
 
@@ -70,7 +105,13 @@ pub(crate) fn slide_x(key: &Option<DragButton>, target: i32) -> i32 {
     SLIDE.with_borrow_mut(|v| {
         let at = match v.iter_mut().find(|(k, _)| k == key) {
             Some(e) => e,
-            None => { v.push((key.clone(), target as f32)); v.last_mut().unwrap() }
+            None => {
+                if !FIRST.get() {
+                    ARRIVED.with_borrow_mut(|a| a.push((key.clone(), unsafe { now_ms() })));
+                }
+                v.push((key.clone(), target as f32));
+                v.last_mut().unwrap()
+            }
         };
         let d = target as f32 - at.1;
         at.1 = if d.abs() < 1.0 { target as f32 } else { at.1 + d * GLIDE.get().1 };

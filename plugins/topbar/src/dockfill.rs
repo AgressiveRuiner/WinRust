@@ -6,7 +6,8 @@
 use super::*;
 
 pub(crate) const FILL_TIMER: usize = 62;
-const FILL_MS: f32 = 200.0;
+const FILL_MS: f32 = 340.0; // out to the screen's edges
+const REST_MS: f32 = 260.0; // back into a dock
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Run {
@@ -16,12 +17,15 @@ struct Run {
 }
 
 impl Run {
+    /// Quick at the start and soft at the end, also when it turns back half way: a shorter way takes less time.
     fn at(self, now: u64) -> f32 {
-        let span = (self.to - self.from).abs() * FILL_MS;
-        if span <= f32::EPSILON {
+        let way = self.to - self.from;
+        let ms = way.abs().sqrt() * if way > 0.0 { FILL_MS } else { REST_MS };
+        let t = now.saturating_sub(self.t0) as f32 / ms.max(1.0);
+        if t >= 1.0 {
             return self.to;
         }
-        self.from + (self.to - self.from) * (now.saturating_sub(self.t0) as f32 / span).min(1.0)
+        self.from + way * (1.0 - (1.0 - t).powi(3))
     }
 }
 
@@ -35,12 +39,17 @@ pub(crate) fn enabled() -> bool {
     dock() && !mac_dock() && !i18n::style::autohide() && opt(Opt::DockSpace) != 0 && opt(Opt::DockFill) != 0
 }
 
-/// How far the dock is stretched now, eased.
+/// How far the dock is stretched now.
 pub(crate) fn amount() -> f32 {
-    ease(FILL.get())
+    FILL.get()
 }
 
-/// The dock is stretched, or on its way: its corners are square then.
+/// The dock has reached the screen's edges: its corners are square there, and round all the way to it.
+pub(crate) fn full() -> bool {
+    FILL.get() >= 1.0
+}
+
+/// The dock is stretched, or on its way.
 pub(crate) fn stretched() -> bool {
     FILL.get() > 0.0
 }
@@ -119,11 +128,13 @@ mod tests {
     #[test]
     fn the_stretch_turns_back_from_where_it_is() {
         let run = Run { t0: 1000, from: 0.0, to: 1.0 };
-        assert!((run.at(1100) - 0.5).abs() < 0.01);
-        assert_eq!(run.at(1300), 1.0);
+        assert_eq!(run.at(1000), 0.0);
+        assert!(run.at(1170) > 0.8, "most of the way in the first half of the time");
+        assert_eq!(run.at(1340), 1.0);
         let back = Run { t0: 2000, from: 0.5, to: 0.0 };
-        assert!((back.at(2050) - 0.25).abs() < 0.01);
-        assert_eq!(back.at(2100), 0.0);
+        assert_eq!(back.at(2000), 0.5);
+        assert!((0.0..0.25).contains(&back.at(2092)));
+        assert_eq!(back.at(2190), 0.0);
     }
 
     #[test]

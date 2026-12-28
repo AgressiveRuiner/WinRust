@@ -79,7 +79,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     BTNS.with_borrow(|btns| {
         let n = btns.len().min(PRIMARY_N.get());
         // Hover and clock repaints normally find every app already at its target.
-        let settled = dragging.is_none() && SLIDE.with_borrow(|slides| PINS.with_borrow(|pins| {
+        let settled = dragging.is_none() && !arriving() && SLIDE.with_borrow(|slides| PINS.with_borrow(|pins| {
             row_settled(&btns[..n], pins, slides, |i| l.btn_pos(i))
         }));
         let keys: Vec<Option<DragButton>> = if settled { Vec::new() } else {
@@ -135,13 +135,14 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
                 let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
                 app_mark(dc, RECT { left: x + (bw - pw) / 2, top: py, right: x + (bw + pw) / 2, bottom: py + sc(3) }, bw, &b.wins, col, act || att, false);
             } else {
-                // squeezes a little on click, lifts a pixel on hover; the size itself never changes
+                // squeezes a little on click, lifts on hover; the size itself changes only while a new button comes
+                let grow = arrival(keys.get(i).and_then(|k| k.as_ref()));
                 let want = bar_compact_icon();
-                let isz = (want.min(bw - sc(6)).min(bot - top - sc(4)) as f32 * (1.0 - 0.10 * tp)) as i32;
-                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - sc(2) - (sc(1) as f32 * th) as i32, isz, att, &b.wins);
+                let isz = (want.min(bw - sc(6)).min(bot - top - sc(4)) as f32 * (1.0 - 0.10 * tp) * grow) as i32;
+                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - sc(2) - (sc(3) as f32 * th).round() as i32, isz, att, &b.wins);
                 if !b.wins.is_empty() {
                     let min = b.wins.iter().all(|&w| IsIconic(w) != 0);
-                    let pw = sc(6) + (sc(12) as f32 * ta) as i32; // the running-app pill stretches when its window is active
+                    let pw = ((sc(6) as f32 + sc(12) as f32 * ta) * grow) as i32; // the running-app pill stretches when its window is active
                     let py = bot - mark_gap;
                     let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
                     app_pill(dc, RECT { left: x + (bw - pw) / 2, top: py, right: x + (bw + pw) / 2, bottom: py + sc(3) }, bw, &b.wins, col, act || att);

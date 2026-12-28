@@ -80,13 +80,13 @@ pub(super) unsafe fn place(hwnd: HWND) {
     second::sync();
 }
 
-/// The corners of a bar `w` wide: round for the floating dock, square once it stretches over the screen's width.
+/// The corners of a bar `w` wide: round for the floating dock, square once it has stretched over the screen's width.
 pub(crate) unsafe fn corners(hwnd: HWND, w: i32) {
     // the dock has rounded corners, the other styles are a plain strip. DWM smooths them; a window region is a 1-bit mask
     // and left a staircase (#349), so the pill is only for Windows 10, which has no DWM rounding.
     // The glass style cuts its own corners into the picture (liquid.rs), so Windows must not round the window as well:
     // its smaller rounding and the shadow that comes with it showed as a faint second outline around the dock's ends.
-    let square = style().square() || dockfill::stretched();
+    let square = style().square() || dockfill::full();
     let corner: i32 = if mac() || (dock() && square) { 1 } else if dock() { 2 } else { 0 }; // DWMWA_WINDOW_CORNER_PREFERENCE: square / round / default
     let dwm = DwmSetWindowAttribute(hwnd, 33, &corner as *const i32 as _, 4) == 0;
     SetWindowRgn(hwnd, if dock() && !square && !dwm { CreateRoundRectRgn(0, 0, w + 1, bar_h() + 1, bar_h(), bar_h()) } else { null_mut() }, 1);
