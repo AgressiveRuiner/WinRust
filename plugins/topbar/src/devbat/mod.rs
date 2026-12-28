@@ -84,6 +84,7 @@ pub(crate) fn start() {
                         v.push(d);
                     }
                 }
+                crate::sharkpult::add_to(&mut v);
                 let mut d = DEVS.lock().unwrap_or_else(|e| e.into_inner());
                 if crate::opt(crate::Opt::NoDeviceBattery) == 0 {
                     *d = v;

@@ -84,6 +84,7 @@ mod grouping; // which windows share one taskbar button
 mod discord; // Discord's unread count from its window title
 mod geometry;
 mod dockfill; // the floating dock stretches into a full-width bar under a maximized window
+mod sharkpult; // the headset program SharkPult: its panel and its battery level
 mod options;
 mod popups;
 mod outside_click;
