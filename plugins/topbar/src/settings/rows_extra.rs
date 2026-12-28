@@ -184,6 +184,7 @@ pub(super) unsafe fn island_rows() -> Vec<Row> {
                     crate::set_opt(Opt::IslandQuiet, if island::hud_on() { 1 } else { 2 });
             island::update();
         }),
+        toggle(t!("Показывать, что скопировано", "Show what was copied", ar: "إظهار ما تم نسخه", ja: "コピーした内容を表示", pt: "Mostrar o que foi copiado", zh: "显示刚复制的内容", cs: "Zobrazit, co bylo zkopírováno", es: "Mostrar lo que se ha copiado", de: "Kopierte Inhalte anzeigen", fr: "Afficher ce qui a été copié", tr: "Kopyalananı göster", tw: "顯示剛複製的內容", ko: "복사한 내용 표시", uk: "Показувати, що скопійовано"), crate::opt(Opt::IslandCopy) != 0, || flip(Opt::IslandCopy)),
                 choice(t!("Размер уведомлений", "Alert size", ar: "حجم التنبيه", zh: "提醒弹出大小", tw: "提醒大小", ja: "通知のサイズ", pt: "Tamanho do alerta", cs: "Velikost upozornění", es: "Tamaño del aviso", de: "Hinweisgröße", fr: "Taille des alertes", tr: "Uyarı boyutu", ko: "알림 크기", uk: "Розмір сповіщень"), &sizes, crate::opt(Opt::IslandAlertSize), |value| {
                     crate::set_opt(Opt::IslandAlertSize, value);
                     island::preview_size(value);

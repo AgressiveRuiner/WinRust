@@ -134,6 +134,7 @@ mod clipboard;
 mod draw;
 mod layout;
 pub(crate) use layout::clamp_to_work;
+mod notice;
 mod pack;
 mod panel;
 mod store;
