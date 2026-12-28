@@ -24,6 +24,9 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         clear_clock_date(); // regional formats can change during the day
         clear_clock_prefs();
         touchpad::setting_changed(hwnd, lp); // the touchpad swipes changed in Settings
+        // new Windows colours make Explorer give the bar's strip back, more than once: each time is put right at once, not
+        // after the gate's minute, while maximized windows lie under the bar
+        if wp == 0 && BAR.load(Relaxed) == hwnd as isize { reset_drift_gate(); }
         if wp == SPI_SETNONCLIENTMETRICS as usize && BAR.load(Relaxed) == hwnd as isize { // one style notice: open plugins rebuild their fonts too
             i18n::style::broadcast();
         }
