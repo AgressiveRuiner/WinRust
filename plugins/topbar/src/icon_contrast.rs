@@ -64,6 +64,87 @@ fn adapt(pixels: &mut [u32], bg: u32, text: u32, allow_badge: bool) -> bool {
     true
 }
 
+/// An icon of the 32-bit bitmap `bmp`, which stays the caller's.
+unsafe fn icon_from(bmp: HBITMAP, size: i32) -> HICON {
+    let zeros = vec![0u16; ((size + 15) / 16 * size) as usize];
+    let mask = CreateBitmap(size, size, 1, 1, zeros.as_ptr().cast());
+    if mask.is_null() { return null_mut(); }
+    let info = ICONINFO { fIcon: 1, hbmColor: bmp, hbmMask: mask, ..zeroed() };
+    let icon = CreateIconIndirect(&info);
+    DeleteObject(mask);
+    icon
+}
+
+const TILE_SOURCE: i32 = 96; // the icon is read this big, then the glyph is fitted to the tile
+
+unsafe fn make_tile(icon: HICON, size: i32, look: icon_tile::Look) -> Variant {
+    let dc = CreateCompatibleDC(null_mut());
+    if dc.is_null() { return Variant(null_mut()); }
+    let n = TILE_SOURCE;
+    let (src, src_bits) = back_buffer(dc, n, n, true);
+    let mut out = None;
+    if !src_bits.is_null() {
+        src_bits.write_bytes(0, (n * n) as usize);
+        let old = SelectObject(dc, src);
+        let ok = crate::mac::draw_icon_temp(dc, icon, 0.0, 0.0, n as f32);
+        GdiFlush();
+        SelectObject(dc, old);
+        if ok { out = icon_tile::tile(std::slice::from_raw_parts(src_bits, (n * n) as usize), n as usize, size as usize, look); }
+    }
+    if !src.is_null() { DeleteObject(src); }
+    let mut result = null_mut();
+    if let Some(px) = out {
+        let (bmp, bits) = back_buffer(dc, size, size, true);
+        if !bits.is_null() {
+            std::ptr::copy_nonoverlapping(px.as_ptr(), bits, px.len());
+            GdiFlush();
+            result = icon_from(bmp, size);
+        }
+        if !bmp.is_null() { DeleteObject(bmp); }
+    }
+    DeleteDC(dc);
+    Variant(result)
+}
+
+struct Tile { icon: Variant, hash: u64, seen: u64 }
+
+thread_local! {
+    static TILES: RefCell<HashMap<(usize, i32, [u32; 3], bool), Tile>> = RefCell::new(HashMap::new());
+}
+
+/// The app icon `icon` as a tile in the style's colours (Opt::IconTiles), null when the option is off or the icon
+/// cannot be read. Ours: do not destroy it. Apps replace their icons and a handle comes back with another picture, so
+/// what it shows is compared again every two seconds.
+pub(crate) unsafe fn tile_of(icon: HICON, size: i32) -> HICON {
+    if icon.is_null() || size <= 0 || opt(Opt::IconTiles) == 0 { return null_mut(); }
+    let p = pal();
+    let key = (icon as usize, size, [p.bg, p.text, p.accent], style().square());
+    let now = now_ms();
+    if let Some(t) = TILES.with_borrow(|m| m.get(&key).filter(|t| now.saturating_sub(t.seen) < 2000).map(|t| t.icon.0)) {
+        return t;
+    }
+    let Some(hash) = crate::mac::icon_hash(icon) else { return null_mut() };
+    TILES.with_borrow_mut(|m| {
+        if m.len() >= 512 && !m.contains_key(&key) { m.clear(); }
+        if let Some(t) = m.get_mut(&key).filter(|t| t.hash == hash) {
+            t.seen = now;
+            return t.icon.0;
+        }
+        let rgb = |c: u32| (c & 255) << 16 | (c & 0xFF00) | (c >> 16) & 255; // COLORREF to 0xRRGGBB
+        let look = icon_tile::Look { tile: rgb(mix(p.bg, p.text, 0.10)), edge: rgb(mix(p.bg, p.text, 0.22)), light: rgb(p.text), accent: rgb(p.accent), square: key.3 };
+        let made = make_tile(icon, size, look);
+        let shown = made.0;
+        m.insert(key, Tile { icon: made, hash, seen: now });
+        shown
+    })
+}
+
+/// Draws an app icon, as a tile when the option is on.
+pub(crate) unsafe fn draw_plain(dc: HDC, x: i32, y: i32, icon: HICON, size: i32) {
+    let t = tile_of(icon, size);
+    DrawIconEx(dc, x, y, if t.is_null() { icon } else { t }, size, size, 0, null_mut(), DI_NORMAL);
+}
+
 unsafe fn variant(icon: HICON, size: i32, bg: u32, text: u32, allow_badge: bool) -> Variant {
     let dc = CreateCompatibleDC(null_mut());
     if dc.is_null() { return Variant(null_mut()); }
@@ -78,13 +159,7 @@ unsafe fn variant(icon: HICON, size: i32, bg: u32, text: u32, allow_badge: bool)
         GdiFlush();
         SelectObject(dc, old);
         if ok && adapt(std::slice::from_raw_parts_mut(bits, n), bg, text, allow_badge) {
-            let zeros = vec![0u16; ((size + 15) / 16 * size) as usize];
-            let mask = CreateBitmap(size, size, 1, 1, zeros.as_ptr().cast());
-            if !mask.is_null() {
-                let info = ICONINFO { fIcon: 1, hbmColor: bmp, hbmMask: mask, ..zeroed() };
-                result = CreateIconIndirect(&info);
-                DeleteObject(mask);
-            }
+            result = icon_from(bmp, size);
         }
     }
     if !bmp.is_null() { DeleteObject(bmp); }
@@ -96,11 +171,17 @@ unsafe fn variant(icon: HICON, size: i32, bg: u32, text: u32, allow_badge: bool)
 /// stale handle would otherwise be drawn for a new icon.
 pub(super) fn clear_cache() {
     ICONS.with_borrow_mut(|c| c.clear());
+    TILES.with_borrow_mut(|c| c.clear());
     unsafe { crate::mac::forget_tray_icons() };
 }
 
 unsafe fn draw_impl(dc: HDC, x: i32, y: i32, icon: HICON, size: i32, allow_badge: bool) {
     if icon.is_null() || size <= 0 { return; }
+    let tile = if allow_badge { null_mut() } else { tile_of(icon, size) }; // tray icons are signs of their own
+    if !tile.is_null() {
+        DrawIconEx(dc, x, y, tile, size, size, 0, null_mut(), DI_NORMAL);
+        return;
+    }
     if opt(Opt::NoIconContrast) != 0 {
         if !crate::mac::draw_icon_temp(dc, icon, x as f32, y as f32, size as f32) {
             DrawIconEx(dc, x, y, icon, size, size, 0, null_mut(), DI_NORMAL);

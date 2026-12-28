@@ -91,6 +91,11 @@ pub(super) unsafe fn position_rows() -> Vec<Row> {
             second::invalidate();
             relook(false);
         }),
+        toggle(t!("Значки программ в одном стиле", "App icons in one look", ar: "أيقونات التطبيقات بمظهر واحد", ja: "アプリのアイコンを同じ見た目にする", pt: "Ícones dos aplicativos com o mesmo visual", zh: "统一应用图标外观", es: "Iconos de las apps con un mismo aspecto", de: "App-Symbole einheitlich gestalten", fr: "Icônes des applications uniformes", tr: "Uygulama simgeleri tek görünümde", tw: "統一應用程式圖示外觀", ko: "앱 아이콘을 하나의 모양으로", uk: "Значки програм в одному стилі"), crate::opt(Opt::IconTiles) != 0, || {
+            flip(Opt::IconTiles);
+            second::invalidate();
+            relook(false);
+        }).hint(t!("Одинаковые плитки в цветах темы; сами программы не меняются", "Equal tiles in the theme's colours; the programs are not changed", ja: "テーマの色の同じタイル。アプリ自体は変わりません", zh: "使用主题颜色的统一图块；程序本身不变", es: "Mosaicos iguales con los colores del tema; los programas no cambian", de: "Gleiche Kacheln in den Farben des Designs; die Programme bleiben unverändert", fr: "Tuiles égales aux couleurs du thème ; les programmes ne changent pas", uk: "Однакові плитки в кольорах теми; самі програми не змінюються")),
         toggle(t!("Коррекция контраста значков", "Icon contrast correction", ar: "تصحيح تباين الأيقونات", ja: "アイコンのコントラスト補正", pt: "Correção de contraste dos ícones", zh: "图标对比度校正", es: "Corrección de contraste de iconos", de: "Kontrastkorrektur für Symbole", fr: "Correction du contraste des icônes", tr: "Simge kontrast düzeltmesi", tw: "圖示對比度校正", ko: "아이콘 대비 보정", uk: "Корекція контрасту значків"), crate::opt(Opt::NoIconContrast) == 0, || {
             flip(Opt::NoIconContrast);
             second::invalidate();

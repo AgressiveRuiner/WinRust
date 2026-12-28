@@ -31,7 +31,7 @@ pub(in crate::fly::draw) unsafe fn paint_menu(dc: HDC, k: Kind, w: i32, f_txt: H
                 let tile = r(14, 12, 48, 46);
                 fill(dc, tile, mix(pal().bg, pal().accent, 0.16), sc(10));
                 if !ic.is_null() {
-                    DrawIconEx(dc, tile.left + sc(5), tile.top + sc(5), *ic, sc(24), sc(24), 0, null_mut(), DI_NORMAL);
+                    crate::icon_contrast::draw_plain(dc, tile.left + sc(5), tile.top + sc(5), *ic, sc(24));
                 } else {
                     SelectObject(dc, f_glyph); // no app icon (Style, Language): the menu's own symbol
                     text(dc, glyph, tile, pal().accent, DT_CENTER);

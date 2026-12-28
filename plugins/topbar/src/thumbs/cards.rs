@@ -66,7 +66,7 @@ pub(super) unsafe fn paint_cards_region(
         let ic = card_icon(host, k);
         let ic = if ic.is_null() { LoadIconW(null_mut(), IDI_APPLICATION) } else { ic };
         let t = sc(TITLE);
-        DrawIconEx(mem, c.left + sc(8), c.top + (t - sc(16)) / 2, ic, sc(16), sc(16), 0, null_mut(), DI_NORMAL);
+        crate::icon_contrast::draw_plain(mem, c.left + sc(8), c.top + (t - sc(16)) / 2, ic, sc(16));
         let x = close_rect(c);
         text_clipped(mem, &win_title(w), RECT { left: c.left + sc(30), top: c.top, right: x.left - sc(4), bottom: c.top + t }, paint, pal().text, 0);
         if on || pointed {
@@ -83,7 +83,7 @@ pub(super) unsafe fn paint_cards_region(
         let a = ids.get(k).and_then(Option::as_ref).map_or_else(|| preview_area_with(c, media_here), |thumb| thumb.destination);
         let s = sc(48).min(a.right - a.left).min(a.bottom - a.top);
         if s > 0 {
-            DrawIconEx(mem, (a.left + a.right - s) / 2, (a.top + a.bottom - s) / 2, ic, s, s, 0, null_mut(), DI_NORMAL);
+            crate::icon_contrast::draw_plain(mem, (a.left + a.right - s) / 2, (a.top + a.bottom - s) / 2, ic, s);
         }
         if media_here {
             let playing = crate::quick::MEDIA.lock().unwrap().as_ref().is_some_and(|m| m.playing);

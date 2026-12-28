@@ -64,6 +64,13 @@ unsafe fn load_bitmap(ic: HICON) -> Option<(*mut GpBitmap, Vec<u8>)> {
     out
 }
 
+/// A number for what `ic` looks like: another picture under the same (reused) handle has another one.
+pub(crate) unsafe fn icon_hash(ic: HICON) -> Option<u64> {
+    let (b, px) = load_bitmap(ic)?;
+    GdipDisposeImage(b as *mut GpImage);
+    Some(crate::paint::key_of(px))
+}
+
 /// GDI+ bitmap of an icon with its alpha (GdipCreateBitmapFromHICON drops it), cached by handle.
 unsafe fn bitmap_of(ic: HICON) -> *mut GpBitmap {
     if ic.is_null() {
@@ -147,6 +154,11 @@ unsafe fn draw_bitmap(dc: HDC, b: *mut GpBitmap, x: f32, y: f32, s: f32, dark: f
 
 /// Draws `ic` at (x, y) `s` px wide, smoothly scaled; `dark` 0..1 dims it (pressed). Falls back to DrawIconEx.
 pub(crate) unsafe fn draw_icon(dc: HDC, ic: HICON, x: f32, y: f32, s: f32, dark: f32) {
+    let tile = icon_contrast::tile_of(ic, s.round() as i32);
+    if !tile.is_null() && dark <= 0.01 {
+        DrawIconEx(dc, x as i32, y as i32, tile, s.round() as i32, s.round() as i32, 0, null_mut(), DI_NORMAL);
+        return;
+    }
     let b = bitmap_of(ic);
     if !b.is_null() && draw_bitmap(dc, b, x, y, s, dark) {
         return;
