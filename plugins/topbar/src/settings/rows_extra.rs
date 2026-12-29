@@ -185,6 +185,10 @@ pub(super) unsafe fn island_rows() -> Vec<Row> {
             island::update();
         }),
         toggle(t!("Показывать, что скопировано", "Show what was copied", ar: "إظهار ما تم نسخه", ja: "コピーした内容を表示", pt: "Mostrar o que foi copiado", zh: "显示刚复制的内容", cs: "Zobrazit, co bylo zkopírováno", es: "Mostrar lo que se ha copiado", de: "Kopierte Inhalte anzeigen", fr: "Afficher ce qui a été copié", tr: "Kopyalananı göster", tw: "顯示剛複製的內容", ko: "복사한 내용 표시", uk: "Показувати, що скопійовано"), crate::opt(Opt::IslandCopy) != 0, || flip(Opt::IslandCopy)),
+        toggle(t!("PS5 Upload: подключение и ход загрузки", "PS5 Upload: connection and progress", ar: "PS5 Upload: الاتصال والتقدّم", ja: "PS5 Upload: 接続と進行状況", pt: "PS5 Upload: conexão e progresso", zh: "PS5 Upload：连接与进度", cs: "PS5 Upload: připojení a průběh", es: "PS5 Upload: conexión y progreso", de: "PS5 Upload: Verbindung und Fortschritt", fr: "PS5 Upload : connexion et progression", tr: "PS5 Upload: bağlantı ve ilerleme", tw: "PS5 Upload：連線與進度", ko: "PS5 Upload: 연결 및 진행률", uk: "PS5 Upload: підключення й перебіг завантаження"), crate::opt(Opt::IslandNoPs5) == 0, || {
+            flip(Opt::IslandNoPs5);
+            island::update();
+        }),
                 choice(t!("Размер уведомлений", "Alert size", ar: "حجم التنبيه", zh: "提醒弹出大小", tw: "提醒大小", ja: "通知のサイズ", pt: "Tamanho do alerta", cs: "Velikost upozornění", es: "Tamaño del aviso", de: "Hinweisgröße", fr: "Taille des alertes", tr: "Uyarı boyutu", ko: "알림 크기", uk: "Розмір сповіщень"), &sizes, crate::opt(Opt::IslandAlertSize), |value| {
                     crate::set_opt(Opt::IslandAlertSize, value);
                     island::preview_size(value);

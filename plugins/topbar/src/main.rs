@@ -85,6 +85,7 @@ mod discord; // Discord's unread count from its window title
 mod geometry;
 mod dockfill; // the floating dock stretches into a full-width bar under a maximized window
 mod sharkpult; // the headset program SharkPult: its panel and its battery level
+mod ps5; // PS5Upload's console and uploads, shown in the island
 mod options;
 mod popups;
 mod outside_click;

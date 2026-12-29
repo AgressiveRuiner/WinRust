@@ -56,7 +56,10 @@ pub(super) unsafe fn render(hwnd: HWND, m: Option<&crate::quick::Media>, alert: 
     if asking && lh > COMPACT.1 + 8.0 {
         card::draw(dc, w, h, top_pad, hot, fonts.semi, fonts.small, card::Colors { bg, white, dim, accent });
     } else if !alert && !asking && lh > (COMPACT.1 + EXPANDED_IDLE.1) / 2.0 {
-        // open
+        // open; PS5Upload's row, when there is one, is under the rest
+        let ps5 = crate::ps5::now();
+        let h = h - ps5::row_h(&ps5);
+        ps5::row(dc, w, h, &ps5, &fonts, card::Colors { bg, white, dim, accent });
         let y = |v: i32| top_pad + sc(v);
         let btns = buttons(w, h, m.is_some(), timer, DATE_W.get());
         let muted = VOL.get().1;
@@ -191,6 +194,8 @@ pub(super) unsafe fn render(hwnd: HWND, m: Option<&crate::quick::Media>, alert: 
             round_fill(dc, RECT { left: sc(12), top: mid - sc(4), right: sc(20), bottom: mid + sc(4) }, accent, sc(8) as f32);
             SelectObject(dc, fonts.small);
             text(dc, &line, RECT { left: sc(28), top: top_pad, right: w - sc(12), bottom: h }, white, DT_LEFT);
+        } else if let Some(load) = crate::ps5::now().load.filter(|_| lw > (COMPACT.0 + COMPACT_WIDE.0) / 2.0) {
+            ps5::pill(dc, w, h, top_pad, &load, &fonts, card::Colors { bg, white, dim, accent });
         } else if let Some(m) = m.filter(|m| m.playing) {
             // the clock pill with music: the equalizer on the left, the title on the right
             equalizer(dc, sc(12), mid, phase, accent);

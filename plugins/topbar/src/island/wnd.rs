@@ -56,7 +56,7 @@ pub(super) unsafe fn button_at(x: i32, y: i32) -> Option<(RECT, Btn)> {
     if let Some(found) = card::button_at(x, y) {
         return found;
     }
-    let (w, hh, timer) = ST.with_borrow(|s| (sc(s.w as i32), sc(s.h as i32), s.timer_end != 0));
+    let (w, hh, timer) = ST.with_borrow(|s| (sc(s.w as i32), sc(s.h as i32) - ps5::row_h(&crate::ps5::now()), s.timer_end != 0));
     if !has_controls(hh) {
         return None;
     }
