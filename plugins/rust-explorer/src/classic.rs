@@ -1,8 +1,9 @@
 //! rust-explorer --desktop: Explorer's own folder windows, which apps and scripts that start `explorer.exe /select,<file>`
 //! themselves still get (#342: rust-explorer only answers `SHOpenFolderAndSelectItems`), come here instead. Such a window is hidden as soon as it shows, its folder and selected file are
 //! read through `IShellWindows`, it is closed, and a window of ours opens on the same folder with the same file selected.
-//! Namespace folders (This PC, Control Panel, Recycle Bin, ZIP files...) have no file system folder: those stay in Explorer,
-//! where rust-explorer itself sends them (the "explore" verb).
+//! This PC, Home and the Recycle Bin have a window of ours too, and so has a ZIP file. The other namespace folders (Control Panel,
+//! Network...) have none: those stay in Explorer, where rust-explorer itself sends them (the "explore" verb).
+//! With Explorer's own desktop kept (NativeDesktop) `folder_watch.rs` runs this without a desktop of ours.
 use std::{cell::RefCell, os::windows::process::CommandExt, path::PathBuf, sync::atomic::{AtomicIsize, Ordering::Relaxed}, time::{Duration, Instant}};
 use windows::Win32::{System::{Com::*, Variant::VARIANT}, UI::Shell::*};
 use windows_core::Interface;
@@ -20,6 +21,8 @@ thread_local! {
 const SELECT_WAIT: Duration = Duration::from_millis(1500);
 /// A window whose folder never shows (hung, or no folder window after all) is given back.
 const GIVE_UP: Duration = Duration::from_secs(5);
+/// A namespace window keeps its place this long before it is taken over: Explorer may still be on its way to a folder.
+const SETTLE: Duration = Duration::from_millis(300);
 /// How long the Explorer window has to go after WM_CLOSE before its process is left alone.
 const CLOSE_WAIT: Duration = Duration::from_secs(3);
 
@@ -58,7 +61,25 @@ fn is_explorer_window(hwnd: HWND) -> bool {
 enum Seen {
     NotYet,
     Namespace,
+    Place(&'static str),
     Folder(PathBuf, Option<PathBuf>),
+}
+
+/// The command line for a namespace folder that has a window of ours, by its parsing name (`::{GUID}`); None = Explorer's alone.
+fn place_args(path: &str) -> Option<&'static str> {
+    const PLACES: [(&str, &str); 4] = [
+        ("{20D04FE0-3AEA-1069-A2D8-08002B30309D}", winrust_common::THIS_PC),
+        ("{645FF040-5081-101B-9F08-00AA002F954E}", "--bin"),
+        ("{F874310E-B6B7-47DC-BC84-B9E6B38F5903}", ""), // Home: our own start folder
+        ("{679F85CB-0220-4080-B29B-5540CC05AAB6}", ""), // Quick access (Windows 10)
+    ];
+    let guid = path.strip_prefix("shell:").unwrap_or(path).strip_prefix("::")?;
+    PLACES.iter().find(|(g, _)| guid.eq_ignore_ascii_case(g)).map(|&(_, args)| args)
+}
+
+/// A ZIP file shown as a folder: the file manager opens it itself.
+fn is_zip(path: &std::path::Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) && path.is_file()
 }
 
 fn look(h: isize) -> Seen {
@@ -72,6 +93,12 @@ fn look(h: isize) -> Seen {
             }
             let Some(view) = b.Document().ok().and_then(|d| d.cast::<IShellFolderViewDual>().ok()) else { return Seen::NotYet };
             let Some(dir) = text(view.Folder().and_then(|f| f.cast::<Folder2>()).and_then(|f| f.Self_()).and_then(|s| s.Path())) else { return Seen::NotYet };
+            if let Some(args) = place_args(&dir.to_string_lossy()) {
+                return Seen::Place(args);
+            }
+            if is_zip(&dir) {
+                return Seen::Folder(dir, None);
+            }
             if !dir.is_dir() {
                 return Seen::Namespace;
             }
@@ -99,8 +126,8 @@ fn give_back(h: isize) {
     unsafe { ShowWindow(h as HWND, SW_SHOW) };
 }
 
-fn hand_over(h: isize, dir: PathBuf, file: Option<PathBuf>) {
-    let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).raw_arg(open_args(&dir, file.as_deref())).spawn());
+fn hand_over(h: isize, args: &str) {
+    let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).raw_arg(args).spawn());
     match started {
         Ok(_) => {
             let mut pid = 0u32;
@@ -164,7 +191,8 @@ pub fn tick() -> bool {
         }
         let waited = now.duration_since(since);
         match look(h) {
-            Seen::Folder(dir, file) if file.is_some() || waited >= SELECT_WAIT => hand_over(h, dir, file),
+            Seen::Folder(dir, file) if file.is_some() || waited >= SELECT_WAIT => hand_over(h, &open_args(&dir, file.as_deref())),
+            Seen::Place(args) if waited >= SETTLE => hand_over(h, args),
             Seen::Namespace => give_back(h),
             _ if waited >= GIVE_UP => give_back(h),
             _ => left.push((h, since)),
@@ -177,7 +205,7 @@ pub fn tick() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::open_args;
+    use super::{open_args, place_args};
     use std::path::Path;
 
     #[test]
@@ -185,5 +213,16 @@ mod tests {
         assert_eq!(open_args(Path::new(r"C:\Windows\System32\drivers\etc"), Some(Path::new(r"C:\Windows\System32\drivers\etc\services"))), r#"/select,"C:\Windows\System32\drivers\etc\services""#);
         assert_eq!(open_args(Path::new(r"D:\Mes jeux"), None), r#""D:\Mes jeux""#);
         assert_eq!(open_args(Path::new(r"C:\"), None), r#""C:\\""#); // read back as C:\ , not C:"
+    }
+
+    #[test]
+    fn places_with_a_window_of_ours() {
+        assert_eq!(place_args("::{20d04fe0-3aea-1069-a2d8-08002b30309d}"), Some(winrust_common::THIS_PC));
+        assert_eq!(place_args("::{645FF040-5081-101B-9F08-00AA002F954E}"), Some("--bin"));
+        assert_eq!(place_args("shell:::{F874310E-B6B7-47DC-BC84-B9E6B38F5903}"), Some(""));
+        // Control Panel, one of its pages, and a plain folder stay as they were
+        for p in ["::{26EE0668-A00A-44D7-9371-BEB064C98683}", r"::{26EE0668-A00A-44D7-9371-BEB064C98683}\0", r"C:\Windows", ""] {
+            assert_eq!(place_args(p), None, "{p}");
+        }
     }
 }

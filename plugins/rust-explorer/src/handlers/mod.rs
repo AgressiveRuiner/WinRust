@@ -136,15 +136,20 @@ pub(super) unsafe fn on_create(h: HWND) -> LRESULT {
         if desk() { let _ = sh::register_drop(h as _, h as isize); }
         if desk() {
             load(h, sh::desktop_dirs().into_iter().next().unwrap_or_default());
-            use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos};
-            let mut dirs: Vec<PathBuf> = [&FOLDERID_Desktop, &FOLDERID_Downloads, &FOLDERID_Documents, &FOLDERID_Pictures, &FOLDERID_Music, &FOLDERID_Videos].iter().filter_map(|id| sh::known_dir(id)).collect();
-            dirs.extend(pins::load(&[]));
-            shellwin::register_resident(&dirs);
+            shellwin::register_resident(&common_dirs());
             classic::start(h);
         } else {
             listing::start(h);
         }
         0
+}
+
+/// The folders "Show in folder" is asked for most: the user's own and the pinned ones.
+pub(crate) fn common_dirs() -> Vec<PathBuf> {
+    use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos};
+    let mut dirs: Vec<PathBuf> = [&FOLDERID_Desktop, &FOLDERID_Downloads, &FOLDERID_Documents, &FOLDERID_Pictures, &FOLDERID_Music, &FOLDERID_Videos].iter().filter_map(|id| sh::known_dir(id)).collect();
+    dirs.extend(pins::load(&[]));
+    dirs
 }
 
 pub(super) unsafe fn on_ui(h: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {

@@ -10,6 +10,11 @@ watchdog restart, and prevents the overlay from ending Explorer or starting the
 replacement shell runtime. Desktop icons and context menus belong to Windows in
 this mode. WinRust's file manager and other installed tools remain available.
 
+With `ReplaceExplorer=1` as well, folders still belong to WinRust: the overlay starts
+`rust-explorer --folders`, a hidden process that takes over the folder windows Explorer
+opens (`explorer.exe <path>`, `/select`, This PC, Home, the Recycle Bin) and answers
+"Show in folder". Control Panel and other places WinRust has no window for stay in Explorer.
+
 ## Enable
 
 With a build containing this change installed, run as the desktop user:
