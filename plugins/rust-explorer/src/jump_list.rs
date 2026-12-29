@@ -129,7 +129,10 @@ mod tests {
             read.GetIconLocation(&mut icon, &mut index).unwrap();
             let text = |b: &[u16]| String::from_utf16_lossy(&b[..b.iter().position(|&c| c == 0).unwrap()]).to_lowercase();
             assert_eq!(text(&path), exe.to_string_lossy().to_lowercase());
-            assert!(text(&icon).ends_with(".dll"));
+            // the stock folder icon, wherever this system has it: an icon theme moves it out of the .dll
+            let mut stock = SHSTOCKICONINFO { cbSize: size_of::<SHSTOCKICONINFO>() as u32, ..Default::default() };
+            SHGetStockIconInfo(SIID_FOLDER, SHGSI_ICONLOCATION, &mut stock).unwrap();
+            assert_eq!((text(&icon), index), (text(&{ stock.szPath }), stock.iIcon));
         }
     }
 }
