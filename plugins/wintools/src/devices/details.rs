@@ -153,7 +153,9 @@ fn view() -> View {
     let empty = CLASSES.with_borrow(|c| c.is_empty());
     let mut v = overview(selected_class());
     if empty {
-        (v.head, v.dot) = (text::nothing().into(), pal().dim);
+        // no device has a problem: that is good news, not a search without a find
+        (v.head, v.dot) = if text(ctl_h(1)).trim().is_empty() { (text::all_well().into(), style::GOOD) } else { (text::nothing().into(), pal().dim) };
+        v.more.clear();
     }
     v
 }
@@ -232,7 +234,7 @@ pub(super) fn update() {
             if text(c) != *value {
                 set_text(c, value);
             }
-            place(c, at.left + px(NAMES), at.facts + i as i32 * px(LINE) + px(5), at.right - at.left - px(NAMES), px(20));
+            place(c, at.left + px(NAMES), at.facts + i as i32 * px(LINE) + px(7), at.right - at.left - px(NAMES), px(20));
         }
         lost |= focus == c && fact.is_none();
         unsafe { ShowWindow(c, if fact.is_some() { SW_SHOWNA } else { SW_HIDE }) };

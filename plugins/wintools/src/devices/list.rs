@@ -128,9 +128,11 @@ fn fill(was: Option<u32>) {
     }
     if again != 0 {
         send(tree, TVM_SELECTITEM, TVGN_CARET as usize, again); // shows its details too
-        send(tree, TVM_ENSUREVISIBLE, 0, again);
     }
     send(tree, WM_SETREDRAW, 1, 0);
+    if again != 0 {
+        send(tree, TVM_ENSUREVISIBLE, 0, again);
+    }
     unsafe {
         InvalidateRect(tree, null(), 1);
         UpdateWindow(tree);

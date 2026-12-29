@@ -7,20 +7,21 @@ pub(super) fn glyph(class: &str) -> &'static str {
         "audioendpoint" => "\u{E7F5}", // speakers
         "media" | "audioprocessingobject" => "\u{E767}", // volume
         "battery" => "\u{E83F}",
-        "display" => "\u{E7F8}", // a screen on its device
+        "display" => "\u{E950}", // component
         "monitor" => "\u{E7F4}",
         "camera" | "image" => "\u{E722}",
         "keyboard" => "\u{E765}",
         "mouse" => "\u{E962}",
-        "hidclass" | "xnacomposite" => "\u{E7FC}", // game controller
+        "xnacomposite" => "\u{E7FC}", // game controller
+        "hidclass" => "\u{E961}", // input
         "net" | "nettrans" | "netservice" => "\u{E968}",
         "printer" | "printqueue" => "\u{E749}",
         "usb" | "usbdevice" | "ucm" | "ucmtcpciclient" => "\u{E88E}",
         "diskdrive" | "volume" | "volumesnapshot" | "hdc" | "scsiadapter" | "cdrom" | "wpd" => "\u{EDA2}",
-        "processor" | "firmware" => "\u{E950}", // component
+        "processor" | "firmware" => "\u{EEA1}", // chip
         "computer" => "\u{E977}",
         "securitydevices" | "biometric" => "\u{E72E}", // lock
-        "softwaredevice" | "softwarecomponent" | "extension" => "\u{E7B8}", // package
+        "softwaredevice" | "softwarecomponent" | "extension" => "\u{EA86}", // puzzle
         "system" => "\u{E713}", // settings
         _ => "\u{E772}", // devices
     }
