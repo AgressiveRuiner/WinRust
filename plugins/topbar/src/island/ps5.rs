@@ -30,12 +30,13 @@ fn line(n: &News) -> (&'static str, String) {
 }
 
 /// Says what is new; from the bar's thread, at every look of the island.
+/// It has a switch of its own, so an island whose other short notices are off says it as well (like `copied`).
 pub(super) fn news() {
     let (news, changed) = crate::ps5::take();
     if changed {
         ST.with_borrow_mut(|s| s.dirty = true);
     }
-    if let Some(n) = news.last().filter(|_| alerting()) {
+    if let Some(n) = news.last().filter(|_| (on() || hud_on()) && !crate::quiet::on()) {
         let (glyph, text) = line(n);
         ST.with_borrow_mut(|s| {
             if !(s.hover || s.pinned) {
