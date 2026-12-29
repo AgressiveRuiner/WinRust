@@ -1,4 +1,4 @@
-//! The sign of a class of devices, from the icon font Windows 10 and 11 have.
+//! The sign of a class of devices, from Segoe MDL2 Assets (`draw::ICONS`), which lacks some codes of Segoe Fluent Icons.
 
 /// By Windows' own name of the class, which is the same in every language.
 pub(super) fn glyph(class: &str) -> &'static str {
@@ -7,7 +7,7 @@ pub(super) fn glyph(class: &str) -> &'static str {
         "audioendpoint" => "\u{E7F5}", // speakers
         "media" | "audioprocessingobject" => "\u{E767}", // volume
         "battery" => "\u{E83F}",
-        "display" => "\u{E950}", // component
+        "display" => "\u{E964}", // a board with contacts
         "monitor" => "\u{E7F4}",
         "camera" | "image" => "\u{E722}",
         "keyboard" => "\u{E765}",
@@ -18,7 +18,7 @@ pub(super) fn glyph(class: &str) -> &'static str {
         "printer" | "printqueue" => "\u{E749}",
         "usb" | "usbdevice" | "ucm" | "ucmtcpciclient" => "\u{E88E}",
         "diskdrive" | "volume" | "volumesnapshot" | "hdc" | "scsiadapter" | "cdrom" | "wpd" => "\u{EDA2}",
-        "processor" | "firmware" => "\u{EEA1}", // chip
+        "processor" | "firmware" => "\u{E950}", // chip
         "computer" => "\u{E977}",
         "securitydevices" | "biometric" => "\u{E72E}", // lock
         "softwaredevice" | "softwarecomponent" | "extension" => "\u{EA86}", // puzzle
