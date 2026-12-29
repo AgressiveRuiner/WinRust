@@ -23,6 +23,9 @@ pub(crate) unsafe fn endpoint() -> Option<IAudioEndpointVolume> {
 }
 
 pub(crate) unsafe fn read_volume() {
+    if writing() {
+        return; // `VOL` already holds the level on its way
+    }
     read_volume_here();
     TURN.fetch_add(1, Relaxed);
 }
@@ -73,41 +76,89 @@ pub(crate) unsafe fn poll_volume() {
 
 pub(crate) fn take_volume() {
     if let Some((turn, vol, name)) = ANSWER.lock().unwrap().take() {
-        if turn == TURN.load(Relaxed) {
+        if turn == TURN.load(Relaxed) && !writing() {
             VOL.set(vol);
             OUTPUT_NAME.set(name);
         }
     }
 }
 
-pub(crate) unsafe fn set_volume(v: i32) {
-    let v = v.clamp(0, 100);
-    if let Some(e) = endpoint() {
-        let (prev_v, prev_muted) = VOL.get();
-        let want_mute = v <= 0;
-        let vol_ok = e.SetMasterVolumeLevelScalar(v as f32 / 100.0, null()).is_ok();
-        let mute_ok = if prev_v < 0 || want_mute != prev_muted {
-            e.SetMute(want_mute, null()).is_ok() // some drivers still play at 0 (#340)
-        } else {
-            true
-        };
-        if vol_ok && mute_ok {
-            VOL.set((v, want_mute));
-            TURN.fetch_add(1, Relaxed);
-        } else {
-            read_volume();
-        }
+/// The levels on their way to the sound device. Some drivers (a headset's own volume over its dongle) take long over each
+/// one, so a thread that stays writes them: the slider follows the pointer, and of the levels a drag passes while one is
+/// being written only the last is written next.
+struct Writes {
+    next: Option<(i32, bool)>, // the level to write and whether to mute
+    busy: bool,                // one is being written
+}
+
+impl Writes {
+    fn pending(&self) -> bool { self.busy || self.next.is_some() }
+
+    fn take(&mut self) -> Option<(i32, bool)> {
+        let w = self.next.take();
+        self.busy = w.is_some();
+        w
     }
 }
 
-pub(crate) unsafe fn add_volume(delta: i32) {
-    if let Some(e) = endpoint() {
-        // from the device itself, not the last poll: it may be up to a second old or from the previous device
-        let now = e.GetMasterVolumeLevelScalar().map(|f| (f * 100.0).round() as i32).unwrap_or(VOL.get().0);
-        let v = (now.max(0) + delta).clamp(0, 100);
-        let _ = e.SetMasterVolumeLevelScalar(v as f32 / 100.0, null());
-        let _ = e.SetMute(v == 0, null());
+static WRITES: (std::sync::Mutex<Writes>, std::sync::Condvar) = (std::sync::Mutex::new(Writes { next: None, busy: false }), std::sync::Condvar::new());
+
+/// A level is still on its way: what the device tells until then is the old one.
+fn writing() -> bool {
+    WRITES.0.lock().unwrap().pending()
+}
+
+unsafe fn write_here(v: i32, mute: bool) {
+    let Some(e) = endpoint() else { return };
+    let set = e.SetMasterVolumeLevelScalar(v as f32 / 100.0, null()).is_ok();
+    // some drivers still play at 0 (#340)
+    let muted = e.GetMute().is_ok_and(|m| m.as_bool() == mute) || e.SetMute(mute, null()).is_ok();
+    if !set || !muted {
+        EP.set(None); // device gone: look the endpoint up again next time
+    }
+}
+
+fn writer() {
+    unsafe { _ = CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED) };
+    let mut w = WRITES.0.lock().unwrap();
+    loop {
+        let Some((v, mute)) = w.take() else {
+            w = WRITES.1.wait(w).unwrap();
+            continue;
+        };
+        drop(w);
+        unsafe { write_here(v, mute) };
+        TURN.fetch_add(1, Relaxed); // an answer read before this level is out of date
+        w = WRITES.0.lock().unwrap();
+        w.busy = false;
+    }
+}
+
+pub(crate) unsafe fn set_volume(v: i32) {
+    static STARTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if VOL.get().0 < 0 {
         read_volume();
+        if VOL.get().0 < 0 {
+            return; // no sound device
+        }
+    }
+    let v = v.clamp(0, 100);
+    if *STARTED.get_or_init(|| crate::shared::spawn(writer)) {
+        WRITES.0.lock().unwrap().next = Some((v, v == 0));
+        WRITES.1.notify_one();
+    } else {
+        write_here(v, v == 0);
+    }
+    VOL.set((v, v == 0));
+    TURN.fetch_add(1, Relaxed);
+}
+
+pub(crate) unsafe fn add_volume(delta: i32) {
+    if !writing() {
+        read_volume(); // from the device itself, not the last poll: it may be up to a second old or from the previous device
+    }
+    if VOL.get().0 >= 0 {
+        set_volume(VOL.get().0 + delta);
     }
 }
 
@@ -119,3 +170,23 @@ pub(crate) unsafe fn toggle_mute() {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_writes_only_the_last_level_it_reached() {
+        let mut w = Writes { next: None, busy: false };
+        assert!(!w.pending());
+        w.next = Some((10, false));
+        assert_eq!(w.take(), Some((10, false)));
+        assert!(w.pending()); // still being written
+        w.next = Some((20, false));
+        w.next = Some((30, false));
+        w.busy = false;
+        assert_eq!(w.take(), Some((30, false)));
+        w.busy = false;
+        assert_eq!((w.take(), w.pending()), (None, false));
+    }
+}
