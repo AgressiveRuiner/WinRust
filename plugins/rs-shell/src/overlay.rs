@@ -116,6 +116,21 @@ pub(crate) fn overlay() {
     }
 }
 
+/// Explorer keeps its desktop but not the folders (ReplaceExplorer with NativeDesktop): `rust-explorer --folders` takes its
+/// folder windows over, as our desktop does otherwise.
+fn keep_folder_watch(desktop: &std::path::Path, tries: &mut Restarts, rest: &mut Instant) {
+    let now = Instant::now();
+    if now < *rest || !desktop.exists() || unsafe { !FindWindowW(wide("RxFolderWatch").as_ptr(), std::ptr::null()).is_null() } { return; }
+    if !tries.allow(now) {
+        log("overlay: the folder watch keeps dying, left alone for 5 minutes");
+        *rest = now + PAUSE;
+        return;
+    }
+    let ok = winrust_common::launch::executable_args(desktop, &["--folders"]);
+    log(&format!("folder watch spawn (user token) -> {ok}"));
+    *rest = now + Duration::from_secs(10); // its window needs a moment
+}
+
 /// Keeps topbar and the desktop alive. With `replace` it also ends the shell Explorer once both are up, and gives it back
 /// (so the user is never left without a shell) if the bar will not stay up.
 fn overlay_watch(policy: DesktopPolicy, desktop: PathBuf, up: impl Fn() -> bool) {
@@ -125,6 +140,8 @@ fn overlay_watch(policy: DesktopPolicy, desktop: PathBuf, up: impl Fn() -> bool)
     let mut runtime_check: Option<Instant> = None;
     let began = Instant::now();
     let (mut bar, mut desk, mut desk_rest) = (Restarts::new(began), Restarts::new(began), began); // desk_rest: no desktop is started before
+    let folders = !policy.custom_desktop && replace_on();
+    let (mut watch, mut watch_rest) = (Restarts::new(began), began);
     let (list, expected) = if replace {
         let list = autostart();
         let (expected, untracked) = expected_autostart(&list);
@@ -145,6 +162,7 @@ fn overlay_watch(policy: DesktopPolicy, desktop: PathBuf, up: impl Fn() -> bool)
             native_retry = Instant::now();
             if winrust_common::proc::shell_explorers().is_empty() { start_native_explorer(); }
         }
+        if folders { keep_folder_watch(&desktop, &mut watch, &mut watch_rest); }
         if replace && !killed {
             // both our surfaces must be on screen before the system's one goes away
             stable = if bar_up() && up() { stable + 1 } else { 0 };

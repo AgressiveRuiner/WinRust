@@ -21,6 +21,7 @@ The file manager, Recycle Bin and desktop. `main.rs` wires modules, re-exports s
 | `explorer_pins.rs` | Windows Explorer's pinned Quick access folders, read from its `.automaticDestinations-ms` Jump List (`DestList` stream) so a first run can import them (#1109). |
 | `fences/` | Desktop fences: persistence and lifecycle, selection, layout/drag mechanics, mirrored folders, painting/text, menus and rename, window procedure and OLE drops (split from `fences.rs`). |
 | `finding/` | search, folder sizes, network drives and the pane's "Recent files" (`mod.rs`, `gone.rs`, `indexed.rs` = answers of the rust-search service, on workers, `net.rs`, `recent.rs`, `scope.rs`, `local.rs`, `sizes.rs`). |
+| `folder_watch.rs` | `--folders`: `classic.rs` and the "Show in folder" stand-ins of `shellwin.rs` without a desktop of ours, for `NativeDesktop` with `ReplaceExplorer`; rs-shell keeps it alive. |
 | `folders.rs` | what is remembered about each folder: its sort order, its view (a folder without one takes that of the nearest folder above) and how often it is opened (`folders.txt`). |
 | `handlers/` | the big arms of the window procedure. |
 | `icons_only.rs` | "Always show icons, never thumbnails" (#2856): Windows `IconsOnly` setting and `DisableThumbnails` policy, live sync across windows and desktop. |
