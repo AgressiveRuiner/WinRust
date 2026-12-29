@@ -184,13 +184,34 @@ pub(super) unsafe fn work_area_drifted() -> bool {
 /// Explorer can insist on its own work area and answer every correction with another change: maximized windows then
 /// resized without end (#312). Three corrections a minute, then Explorer's answer stays until the minute is over.
 pub(super) fn drift_gate((start, n): (u64, u32), now: u64) -> ((u64, u32), bool) {
-    if n == 0 || now.saturating_sub(start) > 60_000 { ((now, 1), true) } else { ((start, n.min(3) + 1), n < 3) }
+    if n == 0 || now.saturating_sub(start) > 60_000 { ((now, 1), true) } else { ((start, if n < 4 { n + 1 } else { n }), n < 3) }
 }
 
 pub(super) unsafe fn may_fix_drift() -> bool {
     let (next, ok) = drift_gate(DRIFT_GATE.get(), now_ms());
     DRIFT_GATE.set(next);
     ok
+}
+
+/// The corrections of this minute are spent and nothing has been asked of Explorer since: it may have lost the bar from its
+/// list of appbars, and then leaves its strip out of every work area it works out. True once a minute.
+pub(super) fn claims_again(n: u32) -> bool {
+    n == 4
+}
+
+/// Registers the bar with Explorer anew, when correcting the work area alone did not hold.
+pub(super) unsafe fn claim_again(hwnd: HWND) {
+    let (start, n) = DRIFT_GATE.get();
+    if claims_again(n) {
+        DRIFT_GATE.set((start, n + 1));
+        appbar_new(hwnd);
+        place(hwnd);
+    }
+}
+
+/// Puts a work area that was overwritten right again.
+pub(super) unsafe fn heal_drift(hwnd: HWND) {
+    if may_fix_drift() { fix_work_area_drift(hwnd); } else { claim_again(hwnd); }
 }
 
 pub(super) fn reset_drift_gate() {

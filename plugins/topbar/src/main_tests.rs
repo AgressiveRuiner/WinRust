@@ -370,6 +370,16 @@ mod bar_tests {
         let ok: Vec<bool> = (0..5).map(|i| { let (n, ok) = super::drift_gate(g, 1000 + i); g = n; ok }).collect();
         assert_eq!(ok, [true, true, true, false, false]);
         assert!(super::drift_gate(g, 70_000).1);
+        // the first refused look asks Explorer to list the bar anew, the later ones of that minute do not
+        let mut g = (0, 0);
+        let claimed: Vec<bool> = (0..7).map(|i| {
+            let ok;
+            (g, ok) = super::drift_gate(g, 1000 + i);
+            let claim = !ok && super::claims_again(g.1);
+            if claim { g.1 += 1; }
+            claim
+        }).collect();
+        assert_eq!(claimed, [false, false, false, true, false, false, false]);
     }
 
     #[test]

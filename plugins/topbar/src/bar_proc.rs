@@ -190,8 +190,8 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         CALLBACK => {
             if wp == ABN_FULLSCREENAPP as usize {
                 fs_update(hwnd);
-            } else if wp == ABN_POSCHANGED as usize && work_area_drifted() && may_fix_drift() {
-                place(hwnd);
+            } else if wp == ABN_POSCHANGED as usize && work_area_drifted() {
+                if may_fix_drift() { place(hwnd); } else { claim_again(hwnd); }
             }
         }
         WM_DPICHANGED => {
@@ -231,7 +231,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             SetTimer(hwnd, 43, 700, None);
         }
         WM_SETTINGCHANGE if wp == SPI_SETWORKAREA as usize => {
-            if work_area_drifted() && may_fix_drift() { fix_work_area_drift(hwnd); }
+            if work_area_drifted() { heal_drift(hwnd); }
         }
         WM_WTSSESSION_CHANGE => session_changed(hwnd, wp as u32),
         WM_DESTROY => {
