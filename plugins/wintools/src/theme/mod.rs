@@ -245,7 +245,7 @@ unsafe extern "system" fn post_restyle(h: HWND, _: LPARAM) -> i32 {
 }
 
 mod paint;
-use paint::{draw_button, draw_menu, edge_proc, header_proc, measure_menu};
+use paint::{cover_menu_line, draw_button, draw_menu, edge_proc, header_proc, measure_menu};
 
 unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
     if msg == style::msg() {
@@ -268,6 +268,11 @@ unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
                 SetTextColor(wp as HDC, pal().text);
                 SetBkColor(wp as HDC, pal().bg);
                 return brush() as LRESULT;
+            }
+            WM_NCPAINT | WM_NCACTIVATE => {
+                let done = DefSubclassProc(h, msg, wp, lp);
+                cover_menu_line(h);
+                return done;
             }
             WM_MEASUREITEM if (*(lp as *const MEASUREITEMSTRUCT)).CtlType == ODT_MENU => {
                 measure_menu(h, &mut *(lp as *mut MEASUREITEMSTRUCT));
