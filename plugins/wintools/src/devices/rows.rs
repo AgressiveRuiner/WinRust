@@ -15,6 +15,12 @@ pub(super) fn create(h: HWND) -> HWND {
     tree
 }
 
+/// The height of the rows that fit whole into `cy`.
+pub(super) fn whole(cy: i32) -> i32 {
+    let row = send(ctl_h(0), TVM_GETITEMHEIGHT, 0, 0).max(1) as i32;
+    cy / row * row
+}
+
 struct Row {
     glyph: &'static str,
     name: String,

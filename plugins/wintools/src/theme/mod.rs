@@ -264,6 +264,12 @@ unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
                 FillRect(wp as HDC, &r, brush());
                 return 1;
             }
+            WM_CTLCOLOREDIT if is_search(lp as HWND) => {
+                SetTextColor(wp as HDC, pal().text);
+                SetBkColor(wp as HDC, search_back());
+                SetDCBrushColor(wp as HDC, search_back());
+                return GetStockObject(DC_BRUSH) as LRESULT;
+            }
             WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN => {
                 SetTextColor(wp as HDC, pal().text);
                 SetBkColor(wp as HDC, pal().bg);

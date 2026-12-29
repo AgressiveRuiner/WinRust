@@ -81,8 +81,7 @@ fn selected_class() -> Option<String> {
 }
 
 fn create(h: HWND) {
-    let search = ctl(h, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, WS_EX_CLIENTEDGE, 20);
-    send(search, EM_SETCUEBANNER, 1, w(text::search()).as_ptr() as isize);
+    let search = search_field(h, 20, text::search());
     let bad = ctl(h, "BUTTON", text::problems(), WS_TABSTOP, 0, BUTTON + 12);
     let absent = ctl(h, "BUTTON", text::show_absent(), WS_TABSTOP, 0, BUTTON + 9);
     CTL.set([rows::create(h) as isize, search as isize, bad as isize, absent as isize]);
@@ -101,10 +100,10 @@ fn arrange(h: HWND) {
     let (cx, cy) = client(h);
     let (gap, left) = (px(12), split(cx));
     let (wide, half) = (left - gap, (left - gap - px(8)) / 2);
-    place(ctl_h(1), gap, gap, wide, px(24));
-    place(ctl_h(2), gap, gap + px(32), half, px(30));
-    place(ctl_h(3), gap + half + px(8), gap + px(32), wide - half - px(8), px(30));
-    place(ctl_h(0), gap, gap + px(72), wide, cy - gap - px(72) - px(8));
+    place(ctl_h(1), gap, gap, wide, px(36));
+    place(ctl_h(2), gap, gap + px(46), half, px(30));
+    place(ctl_h(3), gap + half + px(8), gap + px(46), wide - half - px(8), px(30));
+    place(ctl_h(0), gap, gap + px(86), wide, rows::whole(cy - gap - px(86) - px(8)));
     details::update();
 }
 
@@ -138,10 +137,7 @@ fn command(h: HWND, cmd: usize) {
             mark(ctl_h(2), ONLY_BAD.get());
             list::refill();
         }
-        13 => unsafe {
-            SetFocus(ctl_h(1));
-            send(ctl_h(1), EM_SETSEL, 0, -1);
-        },
+        13 => focus_search(ctl_h(1)),
         14 => set_text(ctl_h(1), ""), // sends EN_CHANGE
         _ => {}
     }
