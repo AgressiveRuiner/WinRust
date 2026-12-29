@@ -115,7 +115,7 @@ pub(super) unsafe fn fit_content_w() -> Option<i32> {
         + if start_left { compact_w + gap } else { 0 }
         + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
     let right = sc(6) + clock_w() + sc(4) + sc(32) * power_keys().len() as i32
-        + sc(4) + sys_w() + widgets::width() + argus::width() + sc(24) * tray_count() as i32 + sc(16)
+        + sc(4) + guest_w() + sys_w() + widgets::width() + argus::width() + sc(24) * tray_count() as i32 + sc(16)
         + sc(i32::from(win7() && !vert()) * showdesk_w()); // the strip is right of the clock (buttons.rs layout)
     Some(fit::content_width(compact_n, labeled_n, gap, compact_w, label_max, left, right))
 }
@@ -204,6 +204,20 @@ pub(super) fn sys_pills(pill: i32, devs: i32) -> i32 {
 /// The width of the devices' pill, unscaled; 0 without devices. It ends where the right group ends.
 pub(super) fn dev_pill(devs: &[devbat::Dev]) -> i32 {
     if devs.is_empty() { 0 } else { SYS_DEV_PAD + devs.iter().map(devbat::Dev::slot).sum::<i32>() + SYS_END }
+}
+
+thread_local! { static GUEST: Cell<bool> = const { Cell::new(false) }; }
+
+/// nekodrop's button lies over the bar right before the clock. Looked for once a second, with the bar's other news.
+pub(super) fn find_guest() -> bool {
+    let w = unsafe { FindWindowW(wide("NekodropBar").as_ptr(), null()) };
+    GUEST.set(!w.is_null() && unsafe { IsWindowVisible(w) } != 0);
+    GUEST.get()
+}
+
+/// The room left for that button, so that it does not cover the devices' pill.
+pub(super) fn guest_w() -> i32 {
+    if GUEST.get() && !vert() && power_keys().is_empty() && !devbat::list().is_empty() { sc(22) } else { 0 }
 }
 
 /// Width and height of `s` in the font `f` of `dc`.

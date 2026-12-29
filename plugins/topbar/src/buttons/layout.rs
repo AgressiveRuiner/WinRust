@@ -35,7 +35,8 @@ pub(crate) fn layout_with_inset(w: i32, inset: i32) -> Layout {
     } else {
         (clock.0 - sc(4) - sc(32) * power_keys().len() as i32, clock.0 - sc(4))
     };
-    let sys = (power.0 - sc(4) - sys_w(), power.0 - sc(4));
+    let sys_end = power.0 - sc(4) - guest_w();
+    let sys = (sys_end - sys_w(), sys_end);
     let wid = (sys.0 - widgets::width() - argus::width(), sys.0);
     let apps = (wid.0 - sc(24) * tray_count() as i32, wid.0);
     let sl = i18n::style::start_left();
