@@ -3,7 +3,13 @@ use super::*;
 type FitAttempt = (isize, [i32; 4], [i32; 4], [i32; 4]);
 
 thread_local! {
-    static LAST_FIT_ATTEMPT: Cell<Option<FitAttempt>> = const { Cell::new(None) };
+    static LAST_FIT_ATTEMPT: Cell<Option<(FitAttempt, u32)>> = const { Cell::new(None) }; // and how many looks ago
+}
+
+/// Whether to correct a window now, `looks` after the same correction left it as it was: an app that was busy (a browser
+/// leaving a full-screen video) is asked again, ever more rarely, so one that will not have it is not fought.
+fn asks_again(looks: u32) -> bool {
+    looks == 0 || looks.is_power_of_two()
 }
 
 pub(crate) fn frame_overhang(style: u32, r: RECT, old: RECT, sys_fx: i32, sys_fy: i32) -> (i32, i32) {
@@ -88,7 +94,9 @@ pub(crate) unsafe fn keep_maximized_clear_of_bar(w: HWND) {
         Some(((w as isize, outer, visible, work), next))
     };
     if let Some((attempt, [l, t, r, b])) = candidate() {
-        if LAST_FIT_ATTEMPT.replace(Some(attempt)) != Some(attempt) {
+        let looks = LAST_FIT_ATTEMPT.get().filter(|(a, _)| *a == attempt).map_or(0, |(_, n)| n.saturating_add(1));
+        LAST_FIT_ATTEMPT.set(Some((attempt, looks)));
+        if asks_again(looks) {
             SetWindowPos(w, null_mut(), l, t, r - l, b - t, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
     } else {
@@ -195,3 +203,12 @@ pub(crate) unsafe fn fit_restored(w: HWND) {
     SetWindowPos(w, null_mut(), work.left, work.top, work.right - work.left, work.bottom - work.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
 }
 
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_window_that_ignored_a_correction_is_asked_again_ever_more_rarely() {
+        let asked: Vec<u32> = (0..40).filter(|&n| super::asks_again(n)).collect();
+        assert_eq!(asked, [0, 1, 2, 4, 8, 16, 32]);
+    }
+}

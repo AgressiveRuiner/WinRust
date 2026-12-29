@@ -206,8 +206,9 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     let dev_l = tb.right - sc(dev_pill(&devs));
     let grp = RECT { left: tb.left + sc(lang_slot() + 2), top, right: if devs.is_empty() { tb.right } else { dev_l - sc(SYS_DEV_GAP) }, bottom: bot };
     let (tg, pg) = (hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Wifi))), press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)));
-    // each pill has a halo of its own, seen only under the pointer or while its panel is open
-    let halo = |t: f32, p: f32| mix(mix(pal().bg, tray::hover::color(), t), pal().accent, 0.5 * p);
+    // each pill has a halo of its own, seen only under the pointer or while its panel is open, in the colour of every other
+    // part of the bar
+    let halo = |t: f32, p: f32| mix(mix(pal().bg, pal().hover, t), pal().accent, 0.5 * p);
     let grp_bg = halo(tg, pg);
     if has_grp && (tg > 0.01 || pg > 0.0) { fill(dc, grp, grp_bg, sc(8)); }
     if !devs.is_empty() {
