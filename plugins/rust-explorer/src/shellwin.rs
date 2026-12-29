@@ -88,11 +88,14 @@ fn register(hwnd: isize) {
 pub fn register_resident(dirs: &[PathBuf]) {
     // the shell may bring this window to the front; a hidden one on its own keeps the desktop where it is
     let h = unsafe { CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("STATIC"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, None, None) };
-    if let Ok(h) = h {
-        for dir in dirs {
-            for desktop_pidl in [false, true] {
-                let _ = add(h.0 as isize, dir, true, desktop_pidl);
-            }
+    if let Ok(h) = h { register_dirs(h.0 as isize, dirs); }
+}
+
+/// Stand-ins for `dirs` on the hidden window `hwnd`.
+pub(super) fn register_dirs(hwnd: isize, dirs: &[PathBuf]) {
+    for dir in dirs {
+        for desktop_pidl in [false, true] {
+            let _ = add(hwnd, dir, true, desktop_pidl);
         }
     }
 }
