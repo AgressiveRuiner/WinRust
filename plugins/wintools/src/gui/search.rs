@@ -6,7 +6,7 @@ use std::{cell::RefCell, ptr::{null, null_mut}};
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
-    UI::{Controls::EM_SETSEL, Input::KeyboardAndMouse::{GetFocus, SetFocus}, Shell::{DefSubclassProc, SetWindowSubclass}, WindowsAndMessaging::*},
+    UI::{Controls::{EM_GETMARGINS, EM_SETSEL}, Input::KeyboardAndMouse::{GetFocus, SetFocus}, Shell::{DefSubclassProc, SetWindowSubclass}, WindowsAndMessaging::*},
 };
 use winrust_common::style::{self, pal};
 
@@ -65,12 +65,13 @@ fn frame(h: HWND) {
 fn hint(h: HWND) {
     let Some(s) = HINTS.with_borrow(|v| v.iter().find(|x| x.0 == h as isize).map(|x| x.1.clone())) else { return };
     let (cx, cy) = client(h);
+    let left = (super::send(h, EM_GETMARGINS, 0, 0) & 0xffff) as i32; // where typed text starts
     unsafe {
         HideCaret(h);
         let dc = GetDC(h);
         let old = SelectObject(dc, ui_font());
         SetBkMode(dc, TRANSPARENT as i32);
-        winrust_common::dwrite::draw_text(dc, &s, RECT { left: px(1), top: 0, right: cx, bottom: cy }, pal().dim, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+        winrust_common::dwrite::draw_text(dc, &s, RECT { left, top: 0, right: cx, bottom: cy }, pal().dim, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
         SelectObject(dc, old);
         ReleaseDC(h, dc);
         ShowCaret(h);

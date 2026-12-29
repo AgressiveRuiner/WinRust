@@ -93,7 +93,7 @@ fn create(h: HWND) {
 
 /// The width of the left part.
 fn split(cx: i32) -> i32 {
-    (cx * 9 / 20).max(px(340))
+    (cx * 2 / 5).max(px(340))
 }
 
 fn arrange(h: HWND) {
