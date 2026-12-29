@@ -191,9 +191,19 @@ pub(super) fn sys_w() -> i32 {
     if mac_dock() {
         return unsafe { mac::status().0.w }; // the Oxid dock lays the group out by its symbols' ink
     }
-    let devs = if vert() { 0 } else { SYS_DEV * devbat::list().len() as i32 }; // the side bar is too narrow for them
-    let pill = net_slot() + vol_slot() + devs + if BAT.get().0 >= 0 { SYS_BAT } else { 0 };
-    sc(lang_slot() + if pill > 0 { pill + SYS_END } else { 0 })
+    let devs = if vert() { 0 } else { dev_pill(&devbat::list()) }; // the side bar is too narrow for them
+    let pill = net_slot() + vol_slot() + if BAT.get().0 >= 0 { SYS_BAT } else { 0 };
+    sc(lang_slot() + sys_pills(pill, devs))
+}
+
+/// The system pill of `pill` and the devices' pill of `devs`, with the gap between them when both are there.
+pub(super) fn sys_pills(pill: i32, devs: i32) -> i32 {
+    (if pill > 0 { pill + SYS_END } else { 0 }) + if devs > 0 { SYS_DEV_GAP + devs } else { 0 }
+}
+
+/// The width of the devices' pill, unscaled; 0 without devices. It ends where the right group ends.
+pub(super) fn dev_pill(devs: &[devbat::Dev]) -> i32 {
+    if devs.is_empty() { 0 } else { SYS_DEV_PAD + devs.iter().map(devbat::Dev::slot).sum::<i32>() + SYS_END }
 }
 
 /// Width and height of `s` in the font `f` of `dc`.

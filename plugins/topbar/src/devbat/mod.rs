@@ -25,8 +25,27 @@ use windows_sys::{
 #[derive(Clone, Hash, PartialEq, Debug)]
 pub(crate) struct Dev {
     pub name: String,
-    pub pct: u8,
+    pub pct: u8, // UNKNOWN: the device is there, its level is not known
     pub glyph: &'static str, // Segoe Fluent Icons
+}
+
+pub(crate) const UNKNOWN: u8 = u8::MAX;
+
+impl Dev {
+    /// The level as the bar writes it; empty when it is not known.
+    pub(crate) fn level(&self) -> String {
+        if self.pct == UNKNOWN { String::new() } else { format!("{}%", self.pct) }
+    }
+
+    /// The name, with the level when it is known.
+    pub(crate) fn tip(&self) -> String {
+        format!("{} {}", self.name, self.level()).trim_end().into()
+    }
+
+    /// The width of its slot in the bar.
+    pub(crate) fn slot(&self) -> i32 {
+        if self.pct == UNKNOWN { crate::SYS_DEV_BARE } else { crate::SYS_DEV }
+    }
 }
 
 static DEVS: Mutex<Vec<Dev>> = Mutex::new(Vec::new());

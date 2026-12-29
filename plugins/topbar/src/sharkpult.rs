@@ -33,13 +33,15 @@ fn level(prop: usize) -> Option<u8> {
 
 /// Puts the headset's level from SharkPult among `devs`, in place of the one Bluetooth tells.
 pub(crate) fn add_to(devs: &mut Vec<devbat::Dev>) {
-    let prop = window().map_or(0, |w| unsafe { GetPropW(w, wide("SharkPultBattery").as_ptr()) } as usize);
-    if let Some(pct) = level(prop) {
-        merge(devs, pct);
+    if let Some(w) = window() {
+        merge(devs, level(unsafe { GetPropW(w, wide("SharkPultBattery").as_ptr()) } as usize));
     }
 }
 
-fn merge(devs: &mut Vec<devbat::Dev>, pct: u8) {
+/// Without a level the headset is listed all the same, with the one Bluetooth tells if any: a click on it is the way
+/// to SharkPult's panel.
+fn merge(devs: &mut Vec<devbat::Dev>, level: Option<u8>) {
+    let pct = level.or_else(|| devs.iter().find(|d| d.name.contains("BlackShark")).map(|d| d.pct)).unwrap_or(devbat::UNKNOWN);
     devs.retain(|d| !d.name.contains("BlackShark"));
     devs.push(devbat::Dev { name: HEADSET.into(), pct, glyph: "\u{E7F6}" });
 }
@@ -57,7 +59,17 @@ mod tests {
     fn the_headset_is_listed_once() {
         let dev = |name: &str| devbat::Dev { name: name.into(), pct: 50, glyph: "" };
         let mut v = vec![dev("Razer BlackShark V3 Pro"), dev("DualSense")];
-        merge(&mut v, 23);
+        merge(&mut v, Some(23));
         assert_eq!(v.iter().map(|d| (d.name.as_str(), d.pct)).collect::<Vec<_>>(), [("DualSense", 50), (HEADSET, 23)]);
+    }
+
+    #[test]
+    fn the_headset_stays_listed_without_a_level() {
+        let mut v = Vec::new();
+        merge(&mut v, None);
+        assert_eq!((v[0].level(), v[0].tip(), v[0].slot()), (String::new(), HEADSET.into(), SYS_DEV_BARE));
+        let mut v = vec![devbat::Dev { name: "Razer BlackShark V3 Pro".into(), pct: 40, glyph: "" }];
+        merge(&mut v, None); // over Bluetooth Windows knows it
+        assert_eq!((v.len(), v[0].tip()), (1, format!("{HEADSET} 40%")));
     }
 }

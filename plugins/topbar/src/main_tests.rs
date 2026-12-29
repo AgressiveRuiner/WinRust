@@ -498,6 +498,18 @@ mod bar_tests {
     }
 
     #[test]
+    fn devices_stand_apart_from_the_system_pill() {
+        use crate::*;
+        let dev = |pct| devbat::Dev { name: "Mouse".into(), pct, glyph: "" };
+        assert_eq!(dev_pill(&[]), 0);
+        let (one, bare) = (dev_pill(&[dev(80)]), dev_pill(&[dev(devbat::UNKNOWN)]));
+        assert_eq!((one, bare), (SYS_DEV_PAD + SYS_DEV + SYS_END, SYS_DEV_PAD + SYS_DEV_BARE + SYS_END));
+        assert_eq!(sys_pills(54, 0), 54 + SYS_END);
+        assert_eq!(sys_pills(54, one), 54 + SYS_END + SYS_DEV_GAP + one);
+        assert_eq!(sys_pills(0, one), SYS_DEV_GAP + one); // the gap then parts them from the language
+    }
+
+    #[test]
     fn borderless_games_count_as_fullscreen() {
         use crate::{RECT, covers_monitor};
         let m = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };

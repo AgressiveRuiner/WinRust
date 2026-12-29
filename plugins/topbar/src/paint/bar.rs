@@ -194,17 +194,27 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     draw_widgets(dc, &l, top, bot);
     argus::place_tray(l.sys.0, l.sys.1, top, bot); // the tray stand-in Argus measures its strip's place from
     tray::note_notify_span(argus::tray_start(l.apps.0, l.sys.0), l.clock.1, cr.right, false);
-    // system group: language on its own, then one pill for wifi + volume + battery (like Windows 11: they open one panel)
+    // system group: language on its own, then one pill for wifi + volume + battery (like Windows 11: they open one panel),
+    // then the connected devices in a pill of their own
     paint_power(dc, &l, hot, f_glyph, |s, len| RECT { left: s, top, right: s + len, bottom: bot });
     let tb = RECT { left: l.sys.0, top, right: l.sys.1, bottom: bot };
     if lang_slot() > 0 {
         glow(dc, LANG, hot == LANG, cell(tb.left, sc(lang_slot())), pal().bg, pal().hover, sc(8));
     }
     let (x, devs) = (tb.left + sc(lang_slot()), crate::devbat::list());
-    let has_grp = net_slot() > 0 || vol_slot() > 0 || BAT.get().0 >= 0 || !devs.is_empty();
-    let grp = RECT { left: tb.left + sc(lang_slot() + 2), top, right: tb.right, bottom: bot };
-    let (tg, pg) = (hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Wifi))), press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)));
-    if has_grp && (tg > 0.01 || pg > 0.0) { fill(dc, grp, mix(mix(pal().bg, tray::hover::color(), tg), pal().accent, 0.5 * pg), sc(8)); }
+    let has_grp = net_slot() > 0 || vol_slot() > 0 || BAT.get().0 >= 0;
+    let dev_l = tb.right - sc(dev_pill(&devs));
+    let grp = RECT { left: tb.left + sc(lang_slot() + 2), top, right: if devs.is_empty() { tb.right } else { dev_l - sc(SYS_DEV_GAP) }, bottom: bot };
+    let (tg, pg) = (hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Wifi))), press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)));
+    // with the app icons on tiles the two pills keep a soft halo at rest, which brightens under the pointer
+    let rest = if opt(Opt::IconTiles) != 0 { 0.45 } else { 0.0 };
+    let halo = |t: f32, p: f32| mix(mix(pal().bg, tray::hover::color(), rest + (1.0 - rest) * t), pal().accent, 0.5 * p);
+    let grp_bg = halo(tg, pg);
+    if has_grp && (rest > 0.0 || tg > 0.01 || pg > 0.0) { fill(dc, grp, grp_bg, sc(8)); }
+    if !devs.is_empty() {
+        let (t, p) = (hv(DEV_I, hot == DEV_I || fly::is_open(fly::Kind::Bt)), press_t(DEV_I));
+        if rest > 0.0 || t > 0.01 || p > 0.0 { fill(dc, RECT { left: dev_l, ..tb }, halo(t, p), sc(8)); }
+    }
     SelectObject(dc, f_bold);
     if lang_slot() > 0 { paint_language(dc, cell(tb.left, sc(lang_slot())), pal().text); }
     if net_slot() > 0 { net_icon(dc, x + sc(SYS_WIFI) / 2, mid, icon_sc(17), f_glyph); }
@@ -223,7 +233,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         let by = mid - bh / 2;
         if !crate::status::themes::battery(dc, x + (bw + sc(3))/2, mid, bw + sc(1), col) {
             fill(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, col, sc(4)); // outline
-            fill(dc, RECT { left: x + sc(1), top: by + sc(1), right: x + bw - sc(1), bottom: by + bh - sc(1) }, mix(pal().bg, pal().hover, tg), sc(3));
+            fill(dc, RECT { left: x + sc(1), top: by + sc(1), right: x + bw - sc(1), bottom: by + bh - sc(1) }, grp_bg, sc(3));
             battery_level(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, pct, ac, col);
             fill(dc, RECT { left: x + bw + sc(1), top: by + sc(3), right: x + bw + sc(3), bottom: by + bh - sc(3) }, col, sc(1)); // terminal nub
         }
@@ -231,13 +241,13 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         text(dc, &format!("{pct}%"), cell(x + bw + sc(8), sc(SYS_BAT_PCT)), pal().text, DT_LEFT);
     }
     // the connected devices' batteries (mouse, headset, controller) after the PC's own
-    let mut xd = xv + sc(vol_slot()) + if pct >= 0 { sc(SYS_BAT) } else { 0 };
+    let mut xd = dev_l + sc(SYS_DEV_PAD);
     for d in devs {
         SelectObject(dc, f_glyph);
         text(dc, d.glyph, cell(xd, sc(22)), pal().text, DT_CENTER);
         SelectObject(dc, f_txt);
-        text(dc, &format!("{}%", d.pct), cell(xd + sc(24), sc(SYS_DEV - 24)), if d.pct <= 15 { BAD } else { pal().text }, DT_LEFT);
-        xd += sc(SYS_DEV);
+        text(dc, &d.level(), cell(xd + sc(24), sc(SYS_DEV - 24)), if d.pct <= 15 { BAD } else { pal().text }, DT_LEFT);
+        xd += sc(d.slot());
     }
 
     // time (semibold) over the date (dimmed); the cell is as wide as the wider line, so both get the same air
