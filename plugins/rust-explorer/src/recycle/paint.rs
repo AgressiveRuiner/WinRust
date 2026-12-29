@@ -155,10 +155,11 @@ pub(super) unsafe fn paint(h: HWND) {
             if w > 0 { crate::ui::fill(dc, rc(bar.left, bar.top, bar.left + w as i32, bar.bottom), pal.accent, crate::ui::sc(2)); }
         }
     }
-    // the search pill around the edit box: an accent ring while it has the focus
+    // the search pill around the edit box: its edge is a little lighter while it has the focus
     let sr = search_rect(h);
-    if GetFocus() == EDIT.get() { crate::ui::fill(dc, sr, pal.accent, crate::ui::sc(12)); }
-    crate::ui::fill(dc, rc(sr.left + 2, sr.top + 2, sr.right - 2, sr.bottom - 2), crate::ui::pill(), crate::ui::sc(10));
+    let (edge, round) = (winrust_common::style::field().1, crate::ui::sc(winrust_common::style::FIELD_ROUND));
+    crate::ui::fill(dc, sr, if GetFocus() == EDIT.get() { mix(edge, pal.text, 0.12) } else { edge }, round);
+    crate::ui::fill(dc, rc(sr.left + 1, sr.top + 1, sr.right - 1, sr.bottom - 1), crate::ui::pill(), round - 2);
     SelectObject(dc, f_glyph as _);
     crate::ui::text(dc, "\u{E721}", rc(sr.left + crate::ui::sc(14), sr.top, sr.left + crate::ui::sc(34), sr.bottom), pal.dim, DT_LEFT);
     // pill buttons: restore in the accent colour, the rest plain; greyed when they have nothing to act on

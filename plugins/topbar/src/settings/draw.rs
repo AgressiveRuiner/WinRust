@@ -73,9 +73,12 @@ pub(super) unsafe fn paint(h: HWND) {
     // the settings search, at the foot of the section list: what is typed finds a setting in every section at once
     let q = Q.with_borrow(|q| q.text.clone());
     let sb = RECT { left: sc(10), top: ch - sc(46), right: sc(SIDE_W - 10), bottom: ch - sc(10) };
-    fill(dc, sb, if SEARCH_F.get() { mix(side, p.text, 0.10) } else if over(&sb, hov) { mix(side, p.text, 0.06) } else { mix(side, p.text, 0.045) }, sc(18));
+    let (field_c, edge_c) = winrust_common::style::field();
+    let round = sc(winrust_common::style::FIELD_ROUND);
+    fill(dc, sb, if SEARCH_F.get() || over(&sb, hov) { mix(edge_c, p.text, 0.12) } else { edge_c }, round);
+    fill(dc, RECT { left: sb.left + 1, top: sb.top + 1, right: sb.right - 1, bottom: sb.bottom - 1 }, field_c, round - 2);
     SelectObject(dc, f_glyph);
-    text(dc, "\u{E721}", RECT { left: sb.left + sc(8), right: sb.left + sc(34), ..sb }, if SEARCH_F.get() { p.accent } else { p.dim }, DT_CENTER);
+    text(dc, "\u{E721}", RECT { left: sb.left + sc(8), right: sb.left + sc(34), ..sb }, p.dim, DT_CENTER);
     SelectObject(dc, f_body);
     let tx = RECT { left: sb.left + sc(40), right: sb.right - sc(10), ..sb };
     if q.is_empty() {

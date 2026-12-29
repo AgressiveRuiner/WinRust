@@ -97,6 +97,11 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
     let outline = cr(mixc(pal().bg, pal().text, if style().light() { 0.31 } else { 0.37 }));
     round_rect(g, 0., 0., w as f32, hgt as f32, RADIUS as f32 * s, outline);
     round_rect(g, 1., 1., (w - 2) as f32, (hgt - 2) as f32, (RADIUS as f32 * s - 1.).max(1.), c_bg());
+    // the input: a field like every other search field
+    let (field, edge) = winrust_common::style::field();
+    let (fx, fy, fw, fh) = (p(PAD) as f32, (top + p(PAD)) as f32, (w - 2 * p(PAD)) as f32, p(INPUT_H - 2 * PAD) as f32);
+    round_rect(g, fx, fy, fw, fh, 12.0 * s, cr(edge));
+    round_rect(g, fx + 1., fy + 1., fw - 2., fh - 2., 12.0 * s - 1., cr(field));
     for i in 0..v.history.len() {
         let rc = chip(i, v.history.len(), s);
         round_rect(g, rc.left as f32, rc.top as f32, (rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32, 12. * s, c_sel());
@@ -157,9 +162,6 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
         fill(dc, p(58), mid - p(13), p(58) + p(2), mid + p(13), c_accent());
     }
 
-    if !v.text.is_empty() || v.purge.is_some() || nrows > 0 {
-        fill(dc, p(PAD + 6), top+p(INPUT_H) - 1, w - p(PAD + 6), top+p(INPUT_H), c_border()); // separator
-    }
     if let Some(pv) = &v.purge {
         return draw_purge(dc, w, v, pv);
     }

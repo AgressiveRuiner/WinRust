@@ -178,6 +178,18 @@ fn dark(accent: u32) -> bool {
     r * 299 + g * 587 + b * 114 < 90_000
 }
 
+/// The search fields of every program: the fill, one shade above the window, and its hairline edge.
+pub fn field() -> (u32, u32) {
+    field_of(pal().bg, pal().text)
+}
+
+fn field_of(bg: u32, text: u32) -> (u32, u32) {
+    (mix(bg, text, 0.11), mix(bg, text, 0.185))
+}
+
+/// The corners of a search field, as the diameter `fill` takes, unscaled.
+pub const FIELD_ROUND: i32 = 24;
+
 /// `a` moved toward `b` by `t` (0..1), per channel.
 pub fn mix(a: u32, b: u32, t: f32) -> u32 {
     let ch = |s: u32| {
@@ -196,6 +208,15 @@ pub(super) fn invalidate_colors() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_stands_a_shade_above_the_window() {
+        let level = |c: u32| c & 255;
+        let (fill, edge) = field_of(0x19_1919, 0xEF_EFEF);
+        assert_eq!((level(fill), level(edge)), (0x31, 0x41));
+        let (fill, edge) = field_of(0xFF_FFFF, 0); // on a light window it is darker, not lighter
+        assert!(level(edge) < level(fill) && level(fill) < 0xFF);
+    }
 
     #[test]
     fn only_a_picked_accent_is_too_dark_for_dark_text() {

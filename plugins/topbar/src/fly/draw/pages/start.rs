@@ -14,7 +14,10 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
 
     if show_start_search() && RectVisible(dc, &r(0, 0, w, start_top())) != 0 {
         // Search bar
-        surface(dc, r(20, 20, w - 20, 56), card, sc(36));
+        let (field_c, edge_c) = winrust_common::style::field();
+        let round = sc(winrust_common::style::FIELD_ROUND);
+        fill(dc, r(20, 20, w - 20, 56), edge_c, round);
+        fill(dc, inset(r(20, 20, w - 20, 56), 1), field_c, round - 2);
         SelectObject(dc, f_glyph);
         text(dc, "\u{E721}", r(28, 20, 56, 56), pal().dim, DT_CENTER);
         SelectObject(dc, f_txt);
@@ -23,7 +26,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
             text(dc, t!("Введите для поиска", "Type to search apps", ja: "アプリを検索", pt: "Digite para pesquisar apps", zh: "输入以搜索应用", es: "Escribe para buscar aplicaciones", de: "Zum Suchen nach Apps tippen", fr: "Saisissez du texte pour rechercher des applications", tr: "Uygulama aramak için yazın", tw: "輸入以搜尋應用程式", uk: "Введіть для пошуку програм", ar: "اكتب للبحث في التطبيقات"), field, pal().dim, DT_LEFT);
         }
         let (kr, ka) = (r(w - 58, 24, w - 26, 52), Act::Keyboard);
-        g(ka, kr, card, mix(card, pal().text, 0.1), sc(14));
+        g(ka, kr, field_c, mix(field_c, pal().text, 0.1), sc(14));
         SelectObject(dc, f_glyph);
         text(dc, "\u{E765}", kr, if hot(ka) { pal().text } else { pal().dim }, DT_CENTER);
         SelectObject(dc, f_txt);

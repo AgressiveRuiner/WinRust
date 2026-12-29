@@ -218,10 +218,10 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
             }
             let mark = RECT { left: lg.left + p(10), top: lg.top + p(12), right: lg.left + p(42), bottom: lg.top + p(44) };
             glass::fill_rounded_on(g, mark, if t.light { t.accent } else { mix(t.accent, rgb(255, 255, 255), 0.25) }, if t.square { 1.0 } else { 0.75 }, rd(16));
-            glass::field(g, sp, t, rd(30), hot(Nav::Search));
+            glass::field(g, sp, t, rd(winrust_common::style::FIELD_ROUND), hot(Nav::Search));
             if searching {
                 let r = RECT { left: sp.left + 1, top: sp.top + 1, right: sp.right - 1, bottom: sp.bottom - 1 };
-                glass::fill_rounded_on(g, r, t.card, 1.0, rd(30) - 2); // the solid colour of the edit control in it
+                glass::fill_rounded_on(g, r, t.card, 1.0, rd(winrust_common::style::FIELD_ROUND) - 2); // the solid colour of the edit control in it
             }
             glass::fill_rounded_on(g, RECT { left: p(16), top: foot, right: p(SIDE - 16), bottom: foot + 1 }, t.fg, 0.13, 0);
             glass::field(g, us, t, rd(16), hot(Nav::User));

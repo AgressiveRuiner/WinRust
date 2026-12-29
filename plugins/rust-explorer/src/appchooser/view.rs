@@ -41,7 +41,9 @@ unsafe fn draw(dc: HDC, cr: RECT, c: &mut Ch) {
     let l = lay(cr.right, cr.bottom);
     ui::fill(dc, cr, pal().bg, 0);
     SetBkMode(dc, TRANSPARENT as i32);
-    ui::fill(dc, l.pill, ui::pill(), sc(8));
+    let round = sc(winrust_common::style::FIELD_ROUND);
+    ui::fill(dc, l.pill, winrust_common::style::field().1, round);
+    ui::fill(dc, RECT { left: l.pill.left + 1, top: l.pill.top + 1, right: l.pill.right - 1, bottom: l.pill.bottom - 1 }, ui::pill(), round - 2);
     let old = SelectObject(dc, c.fonts.1 as _);
     ui::text(dc, "\u{E721}", RECT { left: l.pill.left + sc(8), right: l.pill.left + sc(32), ..l.pill }, pal().dim, DT_CENTER);
     SelectObject(dc, c.fonts.0 as _);
