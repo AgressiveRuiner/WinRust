@@ -2,7 +2,8 @@
 //! At rest it is a tiny dim line (or nothing, or a pill with the clock: the setting), and clicks go through it.
 //! It grows by itself only to say that something changed, for a second or two and still click-through:
 //! the volume, the brightness, Caps Lock, Num Lock, Scroll Lock, the sound output, the charger, a new track, a reminder, a timer that ran out,
-//! and, when it is asked for, what was just copied (IslandCopy).
+//! and, when it is asked for, what was just copied (IslandCopy). While PS5Upload sends something to a PS5 it holds the
+//! progress (ps5.rs).
 //! It opens when the pointer rests on the top edge of the screen over it: the track with its position and
 //! previous / play-pause / next, or the time and date, and four buttons (mute, next sound output, screenshot, timer).
 //! A click keeps it open (a second click lets it go), a right click closes it. It hides while a fullscreen app runs:
@@ -22,6 +23,7 @@ mod draw;
 mod feed;
 mod gfx;
 mod layout;
+mod ps5;
 mod screens;
 mod tick;
 mod wnd;
@@ -92,6 +94,7 @@ enum Size {
     Hud,
     Expanded,
     Agent, // the clock pill's place while a Claude Code session is busy
+    Load,  // PS5Upload is moving something: its progress
     Card,  // a permission request of Claude Code
 }
 

@@ -79,6 +79,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `preview_material.rs` | Per-pixel background for the two window preview popups. A normal DWM window, rather than a layered window, kee |
 | `progress.rs` | an app's progress on its button (ITaskbarList3), drawn over the icon's lower edge. |
 | `ptp.rs` | a precision touchpad's HID reports put together into frames of contacts in mm (pure, tested). |
+| `ps5/` | PS5Upload (a program that sends games to a PS5) for the island: `http.rs` reads its engine on 127.0.0.1:19113 on a thread, `read.rs` (pure, tested) makes the news and the progress of it; `island/ps5.rs` draws them. Reads only what the engine knows already, never a route that reaches the console. |
 | `quick/` | the quick settings states and switches |
 | `quiet.rs` | "Do not disturb": the switch `common::quiet` as the bar sees it. Ask `quiet::on()` before showing anything the user did not ask for. |
 | `rec.rs` | screen recording: the session, its frame and the small window with the time, Pause and Stop. Recording tests need an unlocked desktop: `cargo test -p topbar --bin topbar recording_ -- --ignored --test-threads 1` |

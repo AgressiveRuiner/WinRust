@@ -81,6 +81,8 @@ pub(super) unsafe fn watch(t: u64) {
 
 /// One frame: the spring, the fade, the window's place, the drawing; returns whether anything still moves.
 pub(super) unsafe fn step(screen: Screen) -> bool {
+    ps5::news();
+    let ps5 = crate::ps5::now();
     let m = media();
     let playing = m.as_ref().is_some_and(|m| m.playing);
     let t = now();
@@ -112,9 +114,15 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
             size = Size::Card; // it asks: over everything
         } else if matches!(size, Size::Nub | Size::Compact | Size::Hidden) && on() && !timer && !cov && agent::status(t).is_some() {
             size = Size::Agent;
+        } else if matches!(size, Size::Nub | Size::Compact | Size::Hidden) && on() && !timer && ps5.load.is_some() {
+            size = Size::Load; // over a maximized window too, but smaller there
         }
         let wide = playing && !timer;
-        let (tw, th) = dims(size, wide, m.is_some());
+        let (tw, th) = match size {
+            Size::Load => ps5::dims(cov),
+            Size::Expanded => ps5::open_dims(dims(size, wide, m.is_some()), &ps5),
+            _ => dims(size, wide, m.is_some()),
+        };
         // real elapsed time: a late WM_TIMER must not slow the animation down (clamped after a rest)
         // Instant, not the tick count: that one only moves every 16 ms, and frames come closer than that
         let at = std::time::Instant::now();

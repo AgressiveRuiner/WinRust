@@ -37,6 +37,7 @@ pub(crate) unsafe fn update() {
     if on() || hud_on() {
         poll_media();
         watch_media();
+        crate::ps5::start();
     }
     let h = ST.with_borrow_mut(|s| {
         s.dirty = true;
