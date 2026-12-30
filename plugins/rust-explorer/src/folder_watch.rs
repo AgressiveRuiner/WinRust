@@ -3,6 +3,8 @@
 //! (`shellwin.rs`); without a desktop of ours nobody did, and those windows stayed Explorer's. This is only that part: a hidden
 //! window and its message loop. rs-shell starts it and keeps it alive.
 //! The list of shell windows is Explorer's: it is empty after Explorer restarts, so the folders are registered anew then.
+//! Next to it runs `winrust-picker.exe`, if it is installed beside us: Windows' standard Open dialog, which programs call without
+//! any folder window, is then answered by WinRust's own.
 //! WM_CLOSE to the window ends the process in order: one that is killed leaves dead entries in that list.
 use super::*;
 use std::sync::OnceLock;
@@ -12,6 +14,27 @@ const CLASS: &str = "RxFolderWatch";
 /// Looks every `AGAIN_MS` whether the new Explorer is up, then registers the folders with it.
 const AGAIN: usize = 15;
 const AGAIN_MS: u32 = 3000;
+
+/// The Open dialog's companion is looked after this often.
+const PICKER: usize = 16;
+const PICKER_MS: u32 = 30_000;
+
+/// `winrust-picker.exe`, started again when it ends, a few times at most: a copy that is already running makes ours end at once.
+struct Picker { child: Option<std::process::Child>, tries: u32 }
+
+impl Picker {
+    const TRIES: u32 = 3;
+
+    /// Starts it when it does not run; false = nothing more to look after.
+    fn keep(&mut self) -> bool {
+        if self.child.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None))) { return true; }
+        let exe = env::current_exe().ok().map(|e| e.with_file_name("winrust-picker.exe")).filter(|e| e.is_file());
+        let Some(exe) = exe.filter(|_| self.tries < Self::TRIES) else { return false };
+        self.tries += 1;
+        self.child = std::process::Command::new(exe).spawn().ok();
+        true
+    }
+}
 
 /// What Explorer tells every window once its taskbar is up.
 fn taskbar_created() -> u32 {
@@ -43,11 +66,14 @@ pub(crate) fn run() {
         if h.is_null() { return; }
         shellwin::register_dirs(h as isize, &handlers::common_dirs());
         classic::start(h);
+        let mut picker = Picker { child: None, tries: 0 };
+        if picker.keep() { SetTimer(h, PICKER, PICKER_MS, None); }
         let mut msg: MSG = std::mem::zeroed();
         while winrust_common::msg::next(&mut msg) {
             if msg.message == WM_TIMER && msg.hwnd == h {
                 match msg.wParam {
                     classic::TIMER => if !classic::tick() { KillTimer(h, classic::TIMER); },
+                    PICKER => if !picker.keep() { KillTimer(h, PICKER); },
                     AGAIN => if winrust_common::settings::explorer_shell() {
                         KillTimer(h, AGAIN);
                         shellwin::revoke();
