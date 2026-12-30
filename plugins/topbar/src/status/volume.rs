@@ -134,7 +134,15 @@ fn writer() {
     }
 }
 
+/// When the bar itself last changed the volume (a key, the wheel, the slider).
+static SET_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(crate) fn bar_set_volume_lately() -> bool {
+    unsafe { GetTickCount64() }.saturating_sub(SET_AT.load(Relaxed)) < 1000
+}
+
 pub(crate) unsafe fn set_volume(v: i32) {
+    SET_AT.store(GetTickCount64(), Relaxed);
     static STARTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if VOL.get().0 < 0 {
         read_volume();

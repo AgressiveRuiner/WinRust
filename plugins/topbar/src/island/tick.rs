@@ -2,6 +2,16 @@
 
 use super::*;
 
+/// Whether a new volume is announced. Leveler (a loudness leveler) moves the volume all the time while something plays:
+/// while it runs only what the user did here is news, and muting, which it never does.
+fn volume_is_news(old: (i32, bool), new: (i32, bool), by_user: bool, leveler: impl Fn() -> bool) -> bool {
+    old != new && (by_user || old.1 != new.1 || !leveler())
+}
+
+fn leveler_runs() -> bool {
+    unsafe { !FindWindowW(wide("LevelerWindow").as_ptr(), null()).is_null() }
+}
+
 /// Looks for what the island shows by itself: the volume, the sound output, the charger, the brightness, the timer.
 /// Cheap (no drawing, nothing asked of another process but the screen's brightness twice a second), called about
 /// ten times a second.
@@ -27,7 +37,8 @@ pub(super) unsafe fn watch(t: u64) {
     }
     // The bar reads the volume once a second and whenever it changes it itself: that copy costs nothing. Asking the
     // sound device takes 5 ms, so it is asked only in the half second after a volume key, when the answer is news.
-    if ST.with_borrow(|s| t < s.burst) {
+    let key = ST.with_borrow(|s| t < s.burst);
+    if key {
         read_volume();
     }
     let vol = Some(VOL.get()).filter(|v| v.0 >= 0);
@@ -42,7 +53,7 @@ pub(super) unsafe fn watch(t: u64) {
                     s.flash(G_OUTPUT, name.clone(), -1, 2400);
                 }
                 s.out = name;
-            } else if s.vol.is_some_and(|old| old != v) && !open {
+            } else if !open && s.vol.is_some_and(|old| volume_is_news(old, v, key || bar_set_volume_lately(), leveler_runs)) {
                 if v.1 {
                     s.answer(G_MUTE, t!("Без звука", "Muted", ar: "مكتوم", tw: "已靜音", zh: "已静音", es: "Silenciado", uk: "Без звуку", fr: "Son coupé", de: "Stumm", tr: "Ses kapalı").to_string(), -1, 1600);
                 } else {
@@ -183,4 +194,18 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
 pub(super) fn next_reminder() -> Option<String> {
     let n = crate::rem::now();
     crate::rem::on_day((n.0, n.1, n.2)).into_iter().filter(|r| r.at > n).min_by_key(|r| r.at).map(|r| format!("{:02}:{:02} {}", r.at.3, r.at.4, r.text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_volume_moved_by_leveler_is_no_news() {
+        assert!(!volume_is_news((40, false), (44, false), false, || true));
+        assert!(volume_is_news((40, false), (44, false), true, || true)); // a key, the wheel or the slider
+        assert!(volume_is_news((40, false), (40, true), false, || true)); // muted elsewhere
+        assert!(volume_is_news((40, false), (44, false), false, || false)); // no Leveler: any program's change
+        assert!(!volume_is_news((40, false), (40, false), true, || false));
+    }
 }
