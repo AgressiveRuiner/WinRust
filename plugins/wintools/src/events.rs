@@ -209,8 +209,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                 send(level, CB_ADDSTRING, 0, w(l).as_ptr() as isize);
             }
             send(level, CB_SETCURSEL, 0, 0);
-            let search = ctl(h, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, WS_EX_CLIENTEDGE, 5);
-            send(search, EM_SETCUEBANNER, 1, w(t!("Поиск: источник, код, текст", "Search: source, id, text", ar: "البحث: المصدر والمعرّف والنص", tw: "搜尋：來源、識別碼、文字", uk: "Пошук: джерело, код, текст", es: "Buscar: origen, id, texto", fr: "Rechercher : source, ID, texte", de: "Suche: Quelle, ID, Text", tr: "Ara: kaynak, kimlik, metin")).as_ptr() as isize);
+            let search = search_field(h, 5, t!("Поиск: источник, код, текст", "Search: source, id, text", ar: "البحث: المصدر والمعرّف والنص", zh: "搜索：来源、ID、文本", tw: "搜尋：來源、識別碼、文字", uk: "Пошук: джерело, код, текст", es: "Buscar: origen, id, texto", fr: "Rechercher : source, ID, texte", de: "Suche: Quelle, ID, Text", tr: "Ara: kaynak, kimlik, metin"));
             send(combo, CB_SETCURSEL, 0, 0);
             let list = list(h, 2, &[(t!("Уровень", "Level", ar: "المستوى", tw: "層級", uk: "Рівень", es: "Nivel", fr: "Niveau", de: "Ebene", tr: "Düzey"), 130), (t!("Время", "Time", ar: "الوقت", tw: "時間", uk: "Час", es: "Hora", fr: "Date et heure", de: "Zeit", tr: "Zaman"), 150), (t!("Источник", "Source", ar: "المصدر", tw: "來源", uk: "Джерело", es: "Origen", fr: "Source", de: "Quelle", tr: "Kaynak"), 340), (t!("Код", "ID", ar: "ID", tw: "識別碼", uk: "Код", es: "Id", fr: "ID", de: "ID", tr: "Kimlik"), 70)]);
             let text = ctl(h, "EDIT", "", WS_VSCROLL | (ES_MULTILINE | ES_READONLY) as u32, WS_EX_CLIENTEDGE, 3);
@@ -220,10 +219,10 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
         }
         WM_SIZE => {
             let (cx, cy) = client(h);
-            let (top, low) = (px(32), cy / 3);
-            place(ctl_h(0), px(4), px(4), px(380), px(400));
-            place(ctl_h(3), px(390), px(4), px(190), px(200));
-            place(ctl_h(4), px(586), px(4), cx - px(590), px(24));
+            let (top, low) = (px(44), cy / 3);
+            place(ctl_h(0), px(4), px(10), px(380), px(400));
+            place(ctl_h(3), px(390), px(10), px(190), px(200));
+            place(ctl_h(4), px(588), px(4), cx - px(596), px(36));
             place(ctl_h(1), 0, top, cx, cy - top - low);
             place(ctl_h(2), 0, cy - low, cx, low);
         }
