@@ -77,7 +77,8 @@ unsafe fn icon_from(bmp: HBITMAP, size: i32) -> HICON {
 
 const TILE_SOURCE: i32 = 96; // the icon is read this big, then the glyph is fitted to the tile
 
-unsafe fn make_tile(icon: HICON, size: i32, look: icon_tile::Look) -> Variant {
+/// The icon read `TILE_SOURCE` px big and drawn anew by `draw`.
+unsafe fn remake(icon: HICON, size: i32, draw: impl FnOnce(&[u32], usize, usize) -> Option<Vec<u32>>) -> Variant {
     let dc = CreateCompatibleDC(null_mut());
     if dc.is_null() { return Variant(null_mut()); }
     let n = TILE_SOURCE;
@@ -89,7 +90,7 @@ unsafe fn make_tile(icon: HICON, size: i32, look: icon_tile::Look) -> Variant {
         let ok = crate::mac::draw_icon_temp(dc, icon, 0.0, 0.0, n as f32);
         GdiFlush();
         SelectObject(dc, old);
-        if ok { out = icon_tile::tile(std::slice::from_raw_parts(src_bits, (n * n) as usize), n as usize, size as usize, look); }
+        if ok { out = draw(std::slice::from_raw_parts(src_bits, (n * n) as usize), n as usize, size as usize); }
     }
     if !src.is_null() { DeleteObject(src); }
     let mut result = null_mut();
@@ -109,16 +110,21 @@ unsafe fn make_tile(icon: HICON, size: i32, look: icon_tile::Look) -> Variant {
 struct Tile { icon: Variant, hash: u64, seen: u64 }
 
 thread_local! {
-    static TILES: RefCell<HashMap<(usize, i32, [u32; 3], bool), Tile>> = RefCell::new(HashMap::new());
+    static TILES: RefCell<HashMap<(usize, i32, [u32; 3], bool, bool), Tile>> = RefCell::new(HashMap::new());
 }
 
 /// The app icon `icon` as a tile in the style's colours (Opt::IconTiles), null when the option is off or the icon
 /// cannot be read. Ours: do not destroy it. Apps replace their icons and a handle comes back with another picture, so
 /// what it shows is compared again every two seconds.
 pub(crate) unsafe fn tile_of(icon: HICON, size: i32) -> HICON {
+    made_of(icon, size, None)
+}
+
+/// `tile_of`, or for the tray icon of the program `tray` its sign alone (tray_sign).
+unsafe fn made_of(icon: HICON, size: i32, tray: Option<&str>) -> HICON {
     if icon.is_null() || size <= 0 || opt(Opt::IconTiles) == 0 { return null_mut(); }
     let p = pal();
-    let key = (icon as usize, size, [p.bg, p.text, p.accent], style().square());
+    let key = (icon as usize, size, [p.bg, p.text, p.accent], style().square(), tray.is_some());
     let now = now_ms();
     if let Some(t) = TILES.with_borrow(|m| m.get(&key).filter(|t| now.saturating_sub(t.seen) < 2000).map(|t| t.icon.0)) {
         return t;
@@ -132,7 +138,11 @@ pub(crate) unsafe fn tile_of(icon: HICON, size: i32) -> HICON {
         }
         let rgb = |c: u32| (c & 255) << 16 | (c & 0xFF00) | (c >> 16) & 255; // COLORREF to 0xRRGGBB
         let look = icon_tile::Look { tile: rgb(mix(p.bg, p.text, 0.10)), edge: rgb(mix(p.bg, p.text, 0.22)), light: rgb(p.text), accent: rgb(p.accent), square: key.3 };
-        let made = make_tile(icon, size, look);
+        let light = crate::system_theme::is_light_bg(p.bg);
+        let made = remake(icon, size, |src, n, size| match tray {
+            Some(exe) => tray_sign::sign(src, n, size, exe, rgb(p.text), light),
+            None => icon_tile::tile(src, n, size, look),
+        });
         let shown = made.0;
         m.insert(key, Tile { icon: made, hash, seen: now });
         shown
@@ -201,8 +211,9 @@ pub(super) unsafe fn draw(dc: HDC, x: i32, y: i32, icon: HICON, size: i32) {
     draw_impl(dc, x, y, icon, size, false);
 }
 
-pub(super) unsafe fn draw_tray(dc: HDC, x: i32, y: i32, icon: HICON, size: i32) {
-    draw_impl(dc, x, y, icon, size, true);
+pub(super) unsafe fn draw_tray(dc: HDC, x: i32, y: i32, app: &TIcon, size: i32) {
+    let sign = made_of(app.icon, size, Some(&app.key));
+    if sign.is_null() { draw_impl(dc, x, y, app.icon, size, true); } else { DrawIconEx(dc, x, y, sign, size, size, 0, null_mut(), DI_NORMAL); }
 }
 
 #[cfg(test)]

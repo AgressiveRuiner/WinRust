@@ -35,7 +35,7 @@ thread_local! { static GLIDE: Cell<(u64, f32)> = const { Cell::new((0, 0.0)) }; 
 
 /// The part of the way left that a frame `ms` after the last one goes: 0.3 for 16 ms, so the glide lasts the same at any
 /// frame rate. The first frame after a rest counts as 16 ms.
-fn glide_part(ms: u64) -> f32 {
+pub(crate) fn glide_part(ms: u64) -> f32 {
     1.0 - 0.7f32.powf(if ms > 100 { 1.0 } else { ms.min(50) as f32 / 16.0 })
 }
 

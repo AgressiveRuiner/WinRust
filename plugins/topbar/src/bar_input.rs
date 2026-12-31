@@ -75,6 +75,12 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
             }
             let x = (lp & 0xffff) as i16 as i32;
             let y = (lp >> 16) as i16 as i32;
+            if tray::drag::track(hwnd, x, y) {
+                HOT.set(NONE);
+                hide_tip(hwnd);
+                InvalidateRect(hwnd, null(), 0);
+                return;
+            }
             let dragging = BUTTON_DRAG.with_borrow(|d| d.as_ref().is_some_and(|d| d.moved));
             let h = if dragging { NONE } else { hit(hwnd, x, y) };
             let moving = BUTTON_DRAG.with_borrow_mut(|d| d.as_mut()?.track(x, y, || button_key(h)));
@@ -156,11 +162,10 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
                     return;
                 }
             }
-            // a tray icon can be dragged to another place (#821): its click waits for the release
+            // the signs at the clock can be dragged to another place (#821): their click waits for the release
             if msg == WM_LBUTTONDOWN && GetAsyncKeyState(VK_CONTROL as i32) >= 0 {
-                if let Some(key) = tray_key(h) {
-                    if fly::any_open() { fly::close(); }
-                    TRAY_DRAG.set(Some(key));
+                if tray::drag::hold(hwnd, h, x, y) {
+                    if fly::any_open() && tray_key(h).is_some() { fly::close(); }
                     SetCapture(hwnd);
                     hide_tip(hwnd);
                     press(h);
@@ -186,13 +191,13 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
             InvalidateRect(hwnd, null(), 0);
         }
         WM_LBUTTONUP => {
-            if let Some(key) = TRAY_DRAG.take() {
+            if let Some((held, moved)) = tray::drag::release() {
                 ReleaseCapture();
                 let h = hit(hwnd, (lp & 0xffff) as i16 as i32, (lp >> 16) as i16 as i32);
-                if let Some(target) = tray_key(h) {
-                    if target == key { click(h, true, false); } else { drag_shown(&key, &target); }
-                    InvalidateRect(hwnd, null(), 0);
-                }
+                let same = match held { tray::drag::Held::Tray(key) => tray_key(h) == Some(key), tray::drag::Held::Sys(k) => h == k };
+                if !moved && same { click(h, true, false); }
+                InvalidateRect(hwnd, null(), 0);
+                return;
             }
             let drag = BUTTON_DRAG.take();
             if let Some(drag) = drag {
@@ -210,7 +215,7 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
                 InvalidateRect(hwnd, null(), 0);
             }
         }
-        WM_CAPTURECHANGED => { TRAY_DRAG.take(); if BUTTON_DRAG.take().is_some_and(|d| d.moved) { save_button_order(); } }
+        WM_CAPTURECHANGED => { tray::drag::release(); if BUTTON_DRAG.take().is_some_and(|d| d.moved) { save_button_order(); } }
         _ => {}
     }
 }

@@ -96,14 +96,17 @@ fn move_registered(cur: &mut Vec<String>, keys: impl IntoIterator<Item = String>
     move_key(cur, key, target);
 }
 
-/// A tray icon dragged onto another one on the bar.
+/// A tray icon dragged onto another one on the bar; `save_shown` keeps the order when it is dropped.
 pub(crate) fn drag_shown(key: &str, target: &str) {
     let mut cur = SHOWN.with_borrow(|s| s.clone()).unwrap_or_default();
     // "show every icon": what is on the bar need not be in the list yet
     let keys: Vec<String> = TAPPS.with_borrow(|t| bar_idx().into_iter().map(|i| t[i].key.clone()).collect());
     move_registered(&mut cur, keys, key, target);
-    let _ = std::fs::write(appdata_file("topbar-tray.txt"), cur.join("\n"));
     SHOWN.set(Some(cur));
+}
+
+pub(crate) fn save_shown() {
+    SHOWN.with_borrow(|s| if let Some(cur) = s { let _ = std::fs::write(appdata_file("topbar-tray.txt"), cur.join("\n")); });
 }
 
 /// Windows 11 keeps a "show on the taskbar" choice per icon (Settings, Personalization, Taskbar, other system tray icons):
@@ -250,6 +253,7 @@ pub(super) fn flip_shown(cur: &mut Vec<String>, key: &str) {
 pub(crate) fn reset_shown() {
     let _ = std::fs::remove_file(appdata_file("topbar-tray.txt"));
     SHOWN.set(windows_promoted());
+    sysblocks::reset();
     OVER_ORDER.with_borrow_mut(|order| { let _ = std::fs::remove_file(&order.file); order.keys.clear(); });
 }
 

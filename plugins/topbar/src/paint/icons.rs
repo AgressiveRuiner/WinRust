@@ -200,7 +200,7 @@ unsafe fn attention_dot(dc: HDC, x: i32, y: i32, size: i32) {
         let top = (y - shift).max(0);
         let r = RECT { left: right - d, top, right, bottom: top + d };
         fill(dc, r, pal().bg, d);
-        fill(dc, RECT { left: r.left + rim, top: r.top + rim, right: r.right - rim, bottom: r.bottom - rim }, BAD, d - 2 * rim);
+        fill(dc, RECT { left: r.left + rim, top: r.top + rim, right: r.right - rim, bottom: r.bottom - rim }, sysblocks::alert(), d - 2 * rim);
     }
 }
 

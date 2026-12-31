@@ -191,12 +191,11 @@ pub(super) fn sys_w() -> i32 {
     if mac_dock() {
         return unsafe { mac::status().0.w }; // the Oxid dock lays the group out by its symbols' ink
     }
-    let devs = if vert() { 0 } else { dev_pill(&devbat::list()) }; // the side bar is too narrow for them
-    let pill = net_slot() + vol_slot() + if BAT.get().0 >= 0 { SYS_BAT } else { 0 };
-    sc(lang_slot() + sys_pills(pill, devs))
+    sc(sysblocks::now().1)
 }
 
 /// The system pill of `pill` and the devices' pill of `devs`, with the gap between them when both are there.
+#[cfg(test)]
 pub(super) fn sys_pills(pill: i32, devs: i32) -> i32 {
     (if pill > 0 { pill + SYS_END } else { 0 }) + if devs > 0 { SYS_DEV_GAP + devs } else { 0 }
 }

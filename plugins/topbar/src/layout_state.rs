@@ -74,7 +74,6 @@ impl Layout {
 pub(crate) enum DragButton { Pin(Vec<u16>), Window(isize) }
 pub(crate) struct ButtonDrag { pub(crate) button: DragButton, pub(crate) new_instance: bool, pub(crate) start_x: i32, pub(crate) start_y: i32, pub(crate) moved: bool, pub(crate) grab: i32, pub(crate) cur_x: i32 } // grab: where on the button it was taken
 thread_local! { pub(crate) static BUTTON_DRAG: RefCell<Option<ButtonDrag>> = const { RefCell::new(None) }; }
-thread_local! { pub(crate) static TRAY_DRAG: RefCell<Option<String>> = const { RefCell::new(None) }; } // the tray icon held down
 
 /// The key of the tray icon kept on the bar that hit `h` is, None for anything else (the chevron too).
 pub(crate) fn tray_key(h: i32) -> Option<String> {
@@ -197,15 +196,11 @@ pub(crate) unsafe fn tip_cx(l: &Layout, h: i32) -> i32 {
         SHOWDESK => l.showdesk_x + sc(3),
         POW_R | POW_S | POW_H | KEYB => l.power.0 + power_keys().iter().position(|&k| k == h).unwrap_or(0) as i32 * sc(32) + sc(16),
         CPU_METER => l.wid.0 + widgets::meter_width() / 2,
-        LANG => l.sys.0 + sc(lang_slot()) / 2,
-        WIFI_I => l.sys.0 + sc(lang_slot()) + sc(net_slot()) / 2,
-        VOL_I => l.sys.0 + sc(lang_slot()) + sc(net_slot()) + sc(vol_slot()) / 2,
-        BAT_I => l.sys.0 + sc(lang_slot()) + sc(net_slot()) + sc(vol_slot()) + sc(SYS_BAT) / 2,
         DEV_I if mac_dock() => {
             let st = mac::status().0;
             l.sys.0 + (st.dev_cut + st.w) / 2
         }
-        DEV_I => l.sys.1 - sc(dev_pill(&devbat::list())) / 2,
+        LANG | WIFI_I | VOL_I | BAT_I | DEV_I => l.sys.0 + sysblocks::middle(h),
         t if (TAPP..TAPP + 100).contains(&t) => l.apps.0 + (t - TAPP - i32::from(!tray::chevron_shown())).max(0) * sc(24) + sc(12),
         i => l.btn_pos(i) + l.btn_width(i) / 2,
     }

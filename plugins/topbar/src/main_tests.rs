@@ -168,10 +168,10 @@ mod bar_tests {
                 task_icon(dc, null_mut(), 8, 8, size, false, &[]);
                 assert_eq!(GetPixel(dc, x, y), 0);
                 task_icon(dc, null_mut(), 8, 8, size, true, &[]);
-                assert_eq!(GetPixel(dc, x, y), BAD);
+                assert_eq!(GetPixel(dc, x, y), sysblocks::alert());
                 assert_eq!(GetPixel(dc, 8 + size / 2, 8 + size / 2), 0);
                 // At 64px and 100% scale the three pixels outside the icon are the rim.
-                let edge = if size == 64 && scale == 1.0 { pal().bg } else { BAD };
+                let edge = if size == 64 && scale == 1.0 { pal().bg } else { sysblocks::alert() };
                 assert_eq!(GetPixel(dc, 8 + size, y), edge);
                 assert_eq!(GetPixel(dc, x, 7), edge);
                 assert_eq!(GetPixel(dc, 8 + size + shift, y), 0);

@@ -11,6 +11,7 @@ mod scope;
 mod side_clock;
 mod strip;
 mod surface;
+mod sys;
 mod vertical;
 mod win7;
 #[cfg(test)]

@@ -41,7 +41,7 @@ fn median(px: impl Iterator<Item = Rgb>) -> Option<Rgb> {
 }
 
 /// left, top, right, bottom of the pixels `on` holds for.
-fn bounds(n: usize, on: impl Fn(usize) -> bool) -> Option<[usize; 4]> {
+pub(crate) fn bounds(n: usize, on: impl Fn(usize) -> bool) -> Option<[usize; 4]> {
     let mut b = [n, n, 0, 0];
     for i in (0..n * n).filter(|&i| on(i)) {
         let (x, y) = (i % n, i / n);
@@ -53,7 +53,7 @@ fn bounds(n: usize, on: impl Fn(usize) -> bool) -> Option<[usize; 4]> {
 /// The icon's glyph: its colour and coverage per pixel. An icon that is a plate of one colour with a sign on it (a
 /// messenger's circle, a letter on a square) gives only the sign: the tile takes the plate's place. Any other keeps
 /// its shape, its dark parts in the accent colour and its light ones in the text's.
-fn glyph(src: &[u32], n: usize, look: Look) -> Option<Vec<(Rgb, f32)>> {
+pub(crate) fn glyph(src: &[u32], n: usize, look: Look) -> Option<Vec<(Rgb, f32)>> {
     let px: Vec<(Rgb, f32)> = src.iter().map(|&p| {
         let a = p >> 24;
         (if a == 0 { [0.0; 3] } else { rgb(p).map(|c| (c * 255.0 / a as f32).min(255.0)) }, a as f32 / 255.0)

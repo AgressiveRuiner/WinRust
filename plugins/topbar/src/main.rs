@@ -29,6 +29,9 @@ mod clip;
 mod rec; // screen recording into an MP4 file
 mod icon_contrast;
 mod icon_tile; // app icons as glyphs in the style's colours on equal tiles, pure
+mod tray_sign; // tray icons as signs of one size and look, pure
+mod hues; // the calm colours of the signs at the clock, pure
+mod sysblocks; // the order and the places of the language, network, sound, battery and devices
 mod system_theme;
 mod widgets; // the mods' widgets on the bar
 mod emoji;
