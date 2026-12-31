@@ -1,6 +1,7 @@
 //! The island's permission card for Claude Code (crate::agent): who asks, the whole call, and three buttons.
 use super::*;
 use crate::agent::event;
+use crate::chats::{App, Msg};
 
 pub(super) const SIZE: (f32, f32) = (380.0, 160.0);
 const TEXT: (i32, i32) = (348, 64); // the box for the call, logical px
@@ -79,7 +80,9 @@ pub(super) fn changed() {
 pub(super) fn notice() {
     let notice = agent::lock().notice.take();
     ST.with_borrow_mut(|s| {
-        if let Some(n) = notice.filter(|_| hud_on()) {
+        if let Some((who, text)) = notice.as_deref().and_then(|n| n.rsplit_once(" · ")).filter(|_| crate::opt(Opt::IslandNoChats) == 0) {
+            crate::chats::put(Msg { app: App::Claude, aumid: String::new(), who: who.into(), text: text.into(), image: String::new() });
+        } else if let Some(n) = notice.filter(|_| hud_on()) {
             s.flash("\u{E73E}", n, -1, 4000);
         }
         s.dirty = true;

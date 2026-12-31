@@ -165,6 +165,7 @@ pub(super) fn dims(s: Size, wide: bool, has_media: bool) -> (f32, f32) {
         Size::Expanded => EXPANDED_IDLE,
         Size::Agent | Size::Load => COMPACT_STATS,
         Size::Card => card::SIZE,
+        Size::Chat => return ST.with_borrow(|s| s.chat.as_ref().map_or(HUD, chat::dims)),
     };
     // the notch's extra height is for what it shows; the line at rest stays as thin as it is
     (w, h + if notch() && !matches!(s, Size::Hidden | Size::Nub) { NOTCH_EXTRA } else { 0.0 })

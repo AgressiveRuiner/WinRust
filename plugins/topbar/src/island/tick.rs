@@ -99,6 +99,7 @@ pub(super) unsafe fn watch(t: u64) {
 /// One frame: the spring, the fade, the window's place, the drawing; returns whether anything still moves.
 pub(super) unsafe fn step(screen: Screen) -> bool {
     ps5::news();
+    chat::news(screen != Screen::Free);
     let ps5 = crate::ps5::now();
     let m = media();
     let playing = m.as_ref().is_some_and(|m| m.playing);
@@ -108,7 +109,7 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
     }
     let cov = covered();
     let show = alerting();
-    let (hwnd, moving, draw, alert) = ST.with_borrow_mut(|s| {
+    let (hwnd, moving, draw, size) = ST.with_borrow_mut(|s| {
         // a new track is named for a moment
         let title = m.as_ref().map(|m| m.title.clone()).unwrap_or_default();
         if !title.is_empty() && title != s.track && !s.track.is_empty() && show && !(s.hover || s.pinned) {
@@ -129,6 +130,8 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
         };
         if agent::lock().card.is_some() {
             size = Size::Card; // it asks: over everything
+        } else if size != Size::Expanded && s.chat.as_ref().is_some_and(|c| c.up()) && !s.hud.as_ref().is_some_and(|h| h.key) {
+            size = Size::Chat; // the answer to a key goes first, for its second
         } else if matches!(size, Size::Nub | Size::Compact | Size::Hidden) && on() && !timer && !cov && agent::status(t).is_some() {
             size = Size::Agent;
         } else if matches!(size, Size::Nub | Size::Compact | Size::Hidden) && on() && !timer && ps5.load.is_some() {
@@ -137,6 +140,7 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
         let wide = playing && !timer;
         let (tw, th) = match size {
             Size::Load => ps5::dims(cov),
+            Size::Chat => s.chat.as_ref().map_or(HUD, chat::dims),
             Size::Expanded => ps5::open_dims(dims(size, wide, m.is_some()), &ps5),
             _ => dims(size, wide, m.is_some()),
         };
@@ -170,6 +174,9 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
         if settled {
             (s.w, s.h, s.vw, s.vh) = (tw, th, 0.0, 0.0);
         }
+        if size != Size::Chat && s.chat.as_ref().is_some_and(|c| !c.up()) && (matches!(size, Size::Expanded | Size::Card) || s.h <= FOLDED || s.alpha <= 0.0) {
+            s.chat = None;
+        }
         // the equalizer moves in the clock pill while music plays; an open island is drawn while the pointer is on it anyway
         let animating = !settled || (animate && wide && size == Size::Compact && s.alpha > 0.0);
         // at rest the clock and the countdown are drawn once a second; the line never changes (drawn again now and
@@ -180,7 +187,7 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
             s.last_draw = t;
             s.dirty = false;
         }
-        (s.hwnd, animating, draw, size == Size::Hud)
+        (s.hwnd, animating, draw, size)
     });
     let alpha = ST.with_borrow(|s| s.alpha);
     if alpha <= 0.0 {
@@ -191,7 +198,7 @@ pub(super) unsafe fn step(screen: Screen) -> bool {
         return moving;
     }
     if draw {
-        render(hwnd, m.as_ref(), alert);
+        render(hwnd, m.as_ref(), size);
     }
     moving
 }

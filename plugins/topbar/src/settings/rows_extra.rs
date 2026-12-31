@@ -189,6 +189,10 @@ pub(super) unsafe fn island_rows() -> Vec<Row> {
             flip(Opt::IslandNoPs5);
             island::update();
         }),
+        toggle(t!("Сообщения Claude, Telegram и Discord", "Messages from Claude, Telegram and Discord", ar: "رسائل Claude وTelegram وDiscord", ja: "Claude、Telegram、Discord のメッセージ", pt: "Mensagens do Claude, Telegram e Discord", zh: "Claude、Telegram 和 Discord 的消息", cs: "Zprávy z Claude, Telegramu a Discordu", es: "Mensajes de Claude, Telegram y Discord", de: "Nachrichten von Claude, Telegram und Discord", fr: "Messages de Claude, Telegram et Discord", tr: "Claude, Telegram ve Discord mesajları", tw: "Claude、Telegram 和 Discord 的訊息", ko: "Claude, Telegram, Discord 메시지", uk: "Повідомлення Claude, Telegram і Discord"), crate::opt(Opt::IslandNoChats) == 0, || {
+            flip(Opt::IslandNoChats);
+            island::update();
+        }).hint(t!("щелчок открывает программу; в Telegram нужно включить «Использовать уведомления Windows»", "a click opens the program; Telegram needs its setting \"Use Windows notifications\" on", uk: "клацання відкриває програму; у Telegram треба ввімкнути «Використовувати сповіщення Windows»")),
         toggle(t!("Прятать полоску громкости и яркости Windows", "Hide Windows' own volume and brightness flyout", uk: "Ховати смужку гучності та яскравості Windows"), crate::opt(Opt::WindowsOsd) == 0, || {
             flip(Opt::WindowsOsd);
             island::update();

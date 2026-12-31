@@ -42,6 +42,12 @@ pub(super) unsafe fn pill_mask(dc: HDC, w: i32, h: i32, d: f32, square_top: bool
 }
 
 pub(super) unsafe fn gp_rounded(dc: HDC, x: f32, y: f32, w: f32, h: f32, d: f32, square_top: bool, argb: u32) {
+    gp_wash(dc, x, y, w, h, d, square_top, (argb, argb));
+}
+
+/// The same shape going from the first colour in its lower left corner to the second in the upper right one.
+#[allow(clippy::too_many_arguments)] // a rectangle and how to fill it
+pub(super) unsafe fn gp_wash(dc: HDC, x: f32, y: f32, w: f32, h: f32, d: f32, square_top: bool, (argb, to): (u32, u32)) {
     if w <= 0.0 || h <= 0.0 {
         return;
     }
@@ -73,10 +79,16 @@ pub(super) unsafe fn gp_rounded(dc: HDC, x: f32, y: f32, w: f32, h: f32, d: f32,
         GdipAddPathArc(path, x, y + h - d, d, d, 90.0, 90.0);
     }
     GdipClosePathFigure(path);
-    let mut br: *mut GpSolidFill = null_mut();
-    GdipCreateSolidFill(argb, &mut br);
-    GdipFillPath(g, br as *mut GpBrush, path);
-    GdipDeleteBrush(br as *mut GpBrush);
+    let mut br: *mut GpBrush = null_mut();
+    if argb == to {
+        GdipCreateSolidFill(argb, &mut br as *mut _ as *mut *mut GpSolidFill);
+    } else {
+        use windows_sys::Win32::Graphics::GdiPlus::{GdipCreateLineBrush, GpLineGradient, PointF, WrapModeTileFlipXY};
+        let (a, b) = (PointF { X: x, Y: y + h }, PointF { X: x + w, Y: y });
+        GdipCreateLineBrush(&a, &b, argb, to, WrapModeTileFlipXY, &mut br as *mut _ as *mut *mut GpLineGradient);
+    }
+    GdipFillPath(g, br, path);
+    GdipDeleteBrush(br);
     GdipDeletePath(path);
     GdipDeleteGraphics(g);
 }

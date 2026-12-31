@@ -3,7 +3,8 @@
 //! It grows by itself only to say that something changed, for a second or two and still click-through:
 //! the volume, the brightness, Caps Lock, Num Lock, Scroll Lock, the sound output, the charger, a new track, a reminder, a timer that ran out,
 //! and, when it is asked for, what was just copied (IslandCopy). While PS5Upload sends something to a PS5 it holds the
-//! progress (ps5.rs).
+//! progress (ps5.rs). A message of Claude, Telegram or Discord comes as a card (chat.rs), the one thing here that takes
+//! a click without being opened first.
 //! It opens when the pointer rests on the top edge of the screen over it: the track with its position and
 //! previous / play-pause / next, or the time and date, and four buttons (mute, next sound output, screenshot, timer).
 //! A click keeps it open (a second click lets it go), a right click closes it. It hides while a fullscreen app runs:
@@ -19,6 +20,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyState};
 
 mod card;
+mod chat;
 mod draw;
 mod feed;
 mod gfx;
@@ -76,6 +78,7 @@ const EXPANDED_IDLE: (f32, f32) = (288.0, 82.0); // nothing playing: the time, t
 const TOP_GAP: f32 = 5.0; // above a floating island
 const NOTCH_EXTRA: f32 = 4.0; // a notch is a little taller: its top half sits under the screen edge
 const NUB_ALPHA: f32 = 0.5;
+const FOLDED: f32 = 36.0; // a message card this low has folded away
 
 const G_NOTE: &str = "\u{EC4F}";
 const G_BELL: &str = "\u{EA8F}";
@@ -95,6 +98,7 @@ enum Size {
     Expanded,
     Agent, // the clock pill's place while a Claude Code session is busy
     Load,  // PS5Upload is moving something: its progress
+    Chat,  // a message of Claude, Telegram or Discord
     Card,  // a permission request of Claude Code
 }
 
@@ -164,6 +168,7 @@ struct State {
     moved: u64,       // and when it last moved there
     hot: Option<Btn>, // the button under the pointer
     hud: Option<Hud>,
+    chat: Option<chat::Chat>,
     track: String, // the last title seen, to notice a new one
     phase: f32,    // the equalizer's animation clock
     shown: bool,
@@ -188,7 +193,7 @@ struct State {
 thread_local! {
     static ST: RefCell<State> = const { RefCell::new(State {
         hwnd: null_mut(), w: 0.0, h: 0.0, vw: 0.0, vh: 0.0, alpha: 0.0, hover: false, pinned: false, block: false, enter: 0, left: 0, pt: (0, 0), moved: 0,
-        hot: None, hud: None, track: String::new(), phase: 0.0, shown: false, through: true, dirty: false, last_frame: None, last_draw: 0,
+        hot: None, hud: None, chat: None, track: String::new(), phase: 0.0, shown: false, through: true, dirty: false, last_frame: None, last_draw: 0,
         last_poll: 0, last_watch: 0, last_top: 0, burst: 0, timer_end: 0, vol: None, out: String::new(), ac: None, bright: None,
         last_bright: 0, out_until: 0,
     }) };

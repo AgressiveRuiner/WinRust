@@ -256,12 +256,16 @@ fn same_app(source: &str, window: &str) -> bool {
 
 pub fn activate(id: u32) -> bool {
     let source = LIST.lock().unwrap().iter().flatten().find(|n| n.id == id).map(|n| n.aumid.clone());
-    let Some(source) = source.filter(|s| !s.is_empty()) else { return false };
+    source.is_some_and(|s| activate_app(&s))
+}
+
+/// The window of the app with this ID, brought to the front.
+pub fn activate_app(source: &str) -> bool {
     let wins: Vec<_> = crate::BTNS.with_borrow(|b| b.iter().flat_map(|b| b.wins.iter().copied()).collect());
     for w in wins {
         unsafe {
             if windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(w) != 0
-                && same_app(&source, &crate::buttons::win_meta(w).0) {
+                && same_app(source, &crate::buttons::win_meta(w).0) {
                 winrust_common::fg::force_restore(w);
                 return windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() == w;
             }

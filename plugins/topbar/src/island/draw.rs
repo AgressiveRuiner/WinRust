@@ -2,9 +2,27 @@
 
 use super::*;
 
+/// The colour that lights the island from its lower left corner, and how strongly: a message in its program's; with the
+/// bar's "icons in one look" also Claude Code's question, the player and the clock.
+fn wash_of(size: Size, chat: bool, music: bool) -> Option<(u32, f32)> {
+    if chat {
+        return chat::tint().map(|c| (c, 0.5));
+    }
+    let hue = match size {
+        Size::Card | Size::Agent => crate::hues::CLAY,
+        Size::Expanded if music => crate::hues::ROSE,
+        Size::Expanded => crate::hues::CLAY,
+        _ => return None,
+    };
+    (crate::opt(Opt::IconTiles) != 0).then_some((hue, 0.38))
+}
+
 /// Draws the island into a 32-bit top-down DIB and hands it to the layered window.
-pub(super) unsafe fn render(hwnd: HWND, m: Option<&crate::quick::Media>, alert: bool) {
-    let zoom = if alert { alert_scale() } else { 1.0 };
+pub(super) unsafe fn render(hwnd: HWND, m: Option<&crate::quick::Media>, size: Size) {
+    let alert = size == Size::Hud;
+    // a card that folds away is drawn until it is low
+    let chat = size == Size::Chat || !alert && !matches!(size, Size::Expanded | Size::Card) && ST.with_borrow(|s| s.chat.is_some() && s.h > FOLDED);
+    let zoom = if alert || chat { alert_scale() } else { 1.0 };
     let scaled = |px: i32| (px as f32 * SCALE.get() * zoom).round() as i32;
     let (lw, lh, alpha, phase, hot, timer_end) = ST.with_borrow(|s| (s.w, s.h, s.alpha, s.phase, s.hot, s.timer_end));
     let hud = ST.with_borrow(|s| s.hud.as_ref().map(|h| (h.glyph, h.text.clone(), h.level)));
@@ -43,6 +61,12 @@ pub(super) unsafe fn render(hwnd: HWND, m: Option<&crate::quick::Media>, alert: 
     let inset = sc(1).max(1) as f32;
     let (iy, ih) = if notch() { (0.0, h as f32 - inset) } else { (inset, h as f32 - 2.0 * inset) };
     gp_rounded(dc, inset, iy, w as f32 - 2.0 * inset, ih, (radius - 2.0 * inset).max(1.0), notch(), 0xFF00_0000 | dib(bg));
+    let wash_hue = wash_of(size, chat, m.is_some());
+    if let Some((hue, k)) = wash_hue {
+        let (from, to) = (0xFF00_0000 | dib(mix(bg, chat::swap(hue), k * grown)), 0xFF00_0000 | dib(bg));
+        gp_wash(dc, inset, iy, w as f32 - 2.0 * inset, ih, (radius - 2.0 * inset).max(1.0), notch(), (from, to));
+    }
+    let dim = if wash_hue.is_some() { mix(dim, white, 0.4) } else { dim }; // the second lines stay readable on it
     SetBkMode(dc, TRANSPARENT as i32);
     winrust_common::dwrite::begin_text_frame(dc, w, h); // one pass for all the labels: an open frame draws a dozen
     let fonts = island_fonts(zoom);
@@ -53,7 +77,11 @@ pub(super) unsafe fn render(hwnd: HWND, m: Option<&crate::quick::Media>, alert: 
     let left_ms = timer_end.saturating_sub(now()) as i64 + 999;
     let asking = agent::lock().card.is_some();
     let status = agent::status(now());
-    if asking && lh > COMPACT.1 + 8.0 {
+    if chat {
+        if h > scaled(FOLDED as i32) {
+            chat::draw(dc, w, h, top_pad, bg, white);
+        }
+    } else if asking && lh > COMPACT.1 + 8.0 {
         card::draw(dc, w, h, top_pad, hot, fonts.semi, fonts.small, card::Colors { bg, white, dim, accent });
     } else if !alert && !asking && lh > (COMPACT.1 + EXPANDED_IDLE.1) / 2.0 {
         // open; PS5Upload's row, when there is one, is under the rest

@@ -36,6 +36,11 @@ pub(crate) fn nearest(c: u32) -> Option<u32> {
     ALL.into_iter().min_by(|&a, &b| apart(hue(a).0, h).total_cmp(&apart(hue(b).0, h)))
 }
 
+/// A colour of the set for a name: always the same one.
+pub(crate) fn of(name: &str) -> u32 {
+    ALL[name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) as usize % ALL.len()]
+}
+
 /// Programs whose tray icon is often white or drawn in several colours: the colour people know them by.
 pub(crate) fn known(exe: &str) -> Option<u32> {
     Some(match exe {

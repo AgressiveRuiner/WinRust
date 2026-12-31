@@ -39,6 +39,7 @@ pub(crate) unsafe fn update() {
         poll_media();
         watch_media();
         crate::ps5::start();
+        crate::chats::start();
     }
     let h = ST.with_borrow_mut(|s| {
         s.dirty = true;

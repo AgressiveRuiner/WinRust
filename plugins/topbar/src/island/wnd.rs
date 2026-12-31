@@ -70,7 +70,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
             let screen = screen();
             let fs = screen != Screen::Free;
             // The pointer is asked for, not waited for: the window takes no mouse messages while clicks go through it.
-            let (was_open, alert) = ST.with_borrow(|s| (s.hover || s.pinned, s.shown && s.hud.is_some()));
+            let (was_open, chat, alert) = ST.with_borrow(|s| (s.hover || s.pinned, s.message(), s.shown && (s.hud.is_some() || s.message())));
             agent::CAN_SHOW.store(on() && !fs, Relaxed);
             let asking = agent::lock().card.is_some() && !fs;
             let hit = if (on() || alert) && !fs { pointer_in(h, was_open || asking) } else { None };
@@ -93,6 +93,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                     }
                 }
                 if let Some(hud) = &mut s.hud { hud.hold(t, holding); }
+                if let Some(c) = &mut s.chat { c.hold(t, holding, fs); }
                 match over {
                     Some(_) => {
                         s.left = 0;
@@ -134,7 +135,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                 }
                 (c, over.is_some() && !hover && !s.block, s.hover || s.pinned || asking)
             });
-            set_through(h, !open);
+            set_through(h, !(open || chat && holding)); // a message takes the click under the pointer
             if ST.with_borrow(|s| t.saturating_sub(s.last_watch) >= 80) {
                 ST.with_borrow_mut(|s| s.last_watch = t);
                 watch(t);
@@ -152,13 +153,8 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
             } else if hover || asking {
                 FRAME_MS * 4 // watching the pointer over the buttons
             } else {
-                if ST.with_borrow_mut(|s| {
-                    let due = t.saturating_sub(s.last_top) >= 1000;
-                    if due {
-                        s.last_top = t;
-                    }
-                    due
-                }) {
+                if t.saturating_sub(ST.with_borrow(|s| s.last_top)) >= 1000 {
+                    ST.with_borrow_mut(|s| s.last_top = t);
                     retop(h);
                 }
                 WATCH_MS
@@ -219,6 +215,9 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
             let host = HWND_ISL.load(Relaxed) as HWND;
             let (x, y) = ((lp & 0xFFFF) as i16 as i32, (lp >> 16 & 0xFFFF) as i16 as i32);
             let asking = agent::lock().card.is_some();
+            if !asking && chat::click() {
+                return 0;
+            }
             match button_at(x, y) {
                 Some((_, b @ (Btn::Deny | Btn::Term | Btn::Allow))) => card::click(b),
                 None if asking => {}
@@ -270,6 +269,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                 } else {
                     (s.hover, s.pinned, s.block) = (false, false, true); // anywhere else: close
                     s.hud = None;
+                    if let Some(c) = &mut s.chat { c.close(); }
                 }
                 s.dirty = true;
             });
