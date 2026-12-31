@@ -69,7 +69,7 @@ pub(super) unsafe fn trim(hwnd: HWND, w: i32, h: i32) {
     let rgn = if d == 0 {
         CreateRectRgn(inset, inset, w - inset, h - inset)
     } else {
-        CreateRoundRectRgn(inset, inset, w - inset, h - inset, d, d)
+        CreateRoundRectRgn(inset, inset, w - inset + 1, h - inset + 1, d, d) // it leaves its last column and row out
     };
     if !rgn.is_null() { SetWindowRgn(hwnd, rgn, TRUE); } // the window owns the region on success, so it is not deleted
 }
@@ -88,7 +88,7 @@ pub(super) unsafe fn outline(di: &DRAWITEMSTRUCT) {
     if GetMenuItemRect(none, m, 0, &mut first) == 0 || GetMenuItemRect(none, m, own, &mut here) == 0 || GetMenuItemRect(none, m, count - 1, &mut last) == 0 { return; }
     let (r, d) = (di.rcItem, if winrust_common::style::style().square() { 0 } else { sc(16) });
     let (top, bottom) = (r.top - (here.top - first.top), r.top + (last.bottom - here.top));
-    let pen = CreatePen(PS_SOLID, 1, winrust_common::style::mix(pal().bg, pal().text, 0.16));
+    let pen = CreatePen(PS_SOLID, 1, hues::face().edge);
     let (old_pen, old_brush) = (SelectObject(di.hDC, pen as _), SelectObject(di.hDC, GetStockObject(NULL_BRUSH)));
     let saved = SaveDC(di.hDC);
     IntersectClipRect(di.hDC, r.left, r.top, r.right, r.bottom);

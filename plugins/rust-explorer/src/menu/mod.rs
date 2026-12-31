@@ -1,7 +1,6 @@
 //! WinRust menu drawing on top of native, keyboard-accessible popup menus. Desktop item menus reuse it
 //! without replacing Shell command IDs or taking over extension-owned items and submenus.
 #![allow(unsafe_op_in_unsafe_fn)]
-use crate::ui::pal;
 use std::{cell::{Cell, RefCell}, path::PathBuf, ptr};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, UI::{Controls::*, WindowsAndMessaging::*}};
 
@@ -112,9 +111,9 @@ pub unsafe fn track(h: HWND, m: HMENU) -> i32 {
 }
 
 pub unsafe fn track_at(h: HWND, m: HMENU, at: Option<POINT>) -> i32 {
-    chrome::prepare(m);
     ONE_LOOK.set(hues::switched_on());
-    let bg = CreateSolidBrush(pal().bg);
+    chrome::prepare(m);
+    let bg = CreateSolidBrush(hues::face().bg);
     let mut info: MENUINFO = std::mem::zeroed();
     info.cbSize = size_of::<MENUINFO>() as u32;
     info.fMask = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
@@ -148,7 +147,8 @@ impl Popup {
     pub fn new(menu: HMENU) -> Self { Self { menu, brush: None } }
 
     pub unsafe fn apply_shell_theme(&mut self) {
-        let bg = CreateSolidBrush(pal().bg);
+        ONE_LOOK.set(hues::switched_on());
+        let bg = CreateSolidBrush(hues::face().bg);
         if bg.is_null() { return; }
         let info = MENUINFO {
             cbSize: size_of::<MENUINFO>() as u32,

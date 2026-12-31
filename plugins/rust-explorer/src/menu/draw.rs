@@ -1,6 +1,6 @@
 //! Owner-draw menu measuring, painting, and native popup window framing.
 #![allow(unsafe_op_in_unsafe_fn)]
-use super::{bitmap_info, chrome, ours, parts, sc};
+use super::{bitmap_info, chrome, hues::face, ours, parts, sc};
 use crate::ui::{fill, pal, text, ui_face};
 use std::{cell::Cell, ptr};
 use winrust_common::style::style;
@@ -22,7 +22,7 @@ fn font(px: i32, weight: i32, face: &str) -> isize { crate::ui::font_px(sc(px), 
 /// redraw (when a submenu opens). Reset it before every DrawTextW to avoid black boxes.
 unsafe fn draw_text(dc: HDC, s: &[u16], r: RECT, c: u32, flags: u32) {
     SetBkMode(dc, TRANSPARENT as i32);
-    SetBkColor(dc, pal().bg);
+    SetBkColor(dc, face().bg);
     SetTextColor(dc, c);
     let mut rc = r;
     DrawTextW(dc, s.as_ptr(), s.len() as i32, &mut rc, flags | DT_SINGLELINE | DT_VCENTER);
@@ -148,30 +148,30 @@ pub unsafe fn message(h: HWND, msg: u32, lp: LPARAM) -> bool {
     let (dc, r) = (di.hDC, di.rcItem);
     let saved = SaveDC(dc);
     SetBkMode(dc, TRANSPARENT as i32);
-    SetBkColor(dc, pal().bg);
-    fill(dc, r, pal().bg, 0);
+    SetBkColor(dc, face().bg);
+    fill(dc, r, face().bg, 0);
     chrome::outline(di);
     if chrome::is_pad(e) { RestoreDC(dc, saved); return true; }
     if e.sep {
         let y = (r.bottom - sc(5)).max(r.top);
-        fill(dc, RECT { left: r.left + sc(PAD), top: y, right: r.right - sc(PAD), bottom: y + 1 }, pal().line, 0);
+        fill(dc, RECT { left: r.left + sc(PAD), top: y, right: r.right - sc(PAD), bottom: y + 1 }, face().line, 0);
         RestoreDC(dc, saved);
         SetBkMode(dc, TRANSPARENT as i32);
-        SetBkColor(dc, pal().bg);
+        SetBkColor(dc, face().bg);
         return true;
     }
     if di.itemState & ODS_SELECTED != 0 && !e.off {
-        fill(dc, RECT { left: r.left + sc(PAD), top: r.top, right: r.right - sc(PAD), bottom: r.bottom }, pal().hover, hover_r());
+        fill(dc, RECT { left: r.left + sc(PAD), top: r.top, right: r.right - sc(PAD), bottom: r.bottom }, face().hover, hover_r());
     }
     let disabled = di.itemState & (ODS_GRAYED | ODS_DISABLED) != 0;
     let (label, shortcut) = parts(e);
     let (f_txt, f_glyph) = (font(14, if e.default { 600 } else { 400 }, ui_face()) as HFONT, font(GLYPH_PX, 400, winrust_common::style::icon_face()) as HFONT);
     let old = SelectObject(dc, f_glyph);
-    let ink = if e.off { winrust_common::style::mix(pal().bg, pal().dim, 0.55) } else { pal().text };
+    let ink = if e.off { winrust_common::style::mix(face().bg, face().dim, 0.55) } else { face().text };
     let icon = RECT { left: r.left + sc(EDGE), right: r.left + sc(EDGE + ICON_SLOT), ..r };
     let bitmap = e.icon.as_ref().map_or(e.bitmap, super::assets::Icon::bitmap);
     if !bitmap.is_null() { bitmap_icon(dc, bitmap, icon); }
-    else { text(dc, e.glyph, icon, if e.off { ink } else { super::hues::ink(e.glyph, pal().bg).unwrap_or(pal().dim) }, DT_CENTER); }
+    else { text(dc, e.glyph, icon, if e.off { ink } else { super::hues::ink(e.glyph, face().bg).unwrap_or(face().dim) }, DT_CENTER); }
     let right = RECT { left: r.right - sc(EDGE + ICON_SLOT), right: r.right - sc(EDGE), ..r };
     let checked = e.checked || di.itemState & ODS_CHECKED != 0;
     let checkmark = e.checkmarks[checked as usize];
@@ -181,23 +181,23 @@ pub unsafe fn message(h: HWND, msg: u32, lp: LPARAM) -> bool {
     } else if checked {
         text(dc, "\u{E73E}", if e.sub || !shortcut.is_empty() { icon } else { right }, pal().accent, DT_CENTER);
     }
-    if e.sub { text(dc, "\u{E76C}", right, pal().dim, DT_CENTER); }
+    if e.sub { text(dc, "\u{E76C}", right, face().dim, DT_CENTER); }
 
     SelectObject(dc, f_txt);
     let mut bounds = RECT { left: r.left + sc(EDGE + ICON_SLOT), right: r.right - sc(EDGE + ICON_SLOT), ..r };
     if !shortcut.is_empty() {
         let sr = bounds;
-        draw_text(dc, shortcut, sr, pal().dim, DT_RIGHT | DT_NOPREFIX);
+        draw_text(dc, shortcut, sr, face().dim, DT_RIGHT | DT_NOPREFIX);
         bounds.right -= label_width(dc, shortcut) + sc(12);
     }
     let prefix = if !e.shell { DT_NOPREFIX } else if di.itemState & ODS_NOACCEL != 0 { DT_HIDEPREFIX } else { 0 };
-    draw_text(dc, label, bounds, if e.off { ink } else if disabled { pal().dim } else { pal().text }, DT_END_ELLIPSIS | prefix);
+    draw_text(dc, label, bounds, if e.off { ink } else if disabled { face().dim } else { face().text }, DT_END_ELLIPSIS | prefix);
     SelectObject(dc, old);
     DeleteObject(f_txt);
     DeleteObject(f_glyph);
     RestoreDC(dc, saved);
     SetBkMode(dc, TRANSPARENT as i32);
-    SetBkColor(dc, pal().bg);
+    SetBkColor(dc, face().bg);
     if e.sub {
         ExcludeClipRect(dc, r.left, r.top, r.right, r.bottom); // keeps the system from painting its own arrow over ours
     }
