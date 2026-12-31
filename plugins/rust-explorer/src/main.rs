@@ -32,7 +32,7 @@ mod jobs; // our own copier, ZIP packer, ZIP/7z unpacker (background, progress i
 mod in_use; mod exact; // exact: files whose name an ordinary path cannot say
 mod progress; // the Windows 11 style file-operation dialog: percentage, speed, remaining time, Pause / Resume and Cancel
 mod shellwin; // registers the window as a shell window: "Show in folder" from other apps selects the file
-mod folder_watch;
+mod folder_watch; mod desk_menu; // desk_menu: our menu on the desktop that Explorer keeps
 mod classic; // the desktop hands Explorer's own folder windows (explorer.exe /select) over to us (#342)
 mod menu; // the folder's own menu, painted in our colours
 mod preview; // the picture next to the pointer over pictures and videos
@@ -108,7 +108,7 @@ fn main() {
     if winrust_common::launch::args().nth(1).as_deref() == Some("--settings") {
         return winrust_common::settings::open_and_wait(&winrust_common::launch::args().nth(2).unwrap_or_default());
     }
-    if winrust_common::launch::args().nth(1).as_deref() == Some("--folders") { return folder_watch::run(); }
+    match winrust_common::launch::args().nth(1).as_deref() { Some("--folders") => return folder_watch::run(), Some("--desk-menu") => return desk_menu::run(), _ => {} }
     let bin = bin_wanted();
     if let Some(t) = namespace_target().filter(|t| !bin && !is_this_pc_address(t)) {
         // control.exe opens its own window; explorer.exe given a namespace address opens it directly (no folder verb involved)

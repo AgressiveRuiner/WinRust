@@ -74,6 +74,31 @@ pub(super) unsafe fn trim(hwnd: HWND, w: i32, h: i32) {
     if !rgn.is_null() { SetWindowRgn(hwnd, rgn, TRUE); } // the window owns the region on success, so it is not deleted
 }
 
+/// The thin edge along the trimmed shape. A dark menu on a dark wallpaper has none otherwise. Each row draws its part of it:
+/// the row's place among the others tells where the whole menu lies in the row's coordinates.
+pub(super) unsafe fn outline(di: &DRAWITEMSTRUCT) {
+    let (m, none) = (di.hwndItem as HMENU, ptr::null_mut());
+    let count = GetMenuItemCount(m).max(0) as u32;
+    let own = (0..count).find(|&i| {
+        let mut mi = MENUITEMINFOW { cbSize: size_of::<MENUITEMINFOW>() as u32, fMask: MIIM_DATA, ..Default::default() };
+        GetMenuItemInfoW(m, i, 1, &mut mi) != 0 && mi.dwItemData == di.itemData
+    });
+    let Some(own) = own else { return };
+    let (mut first, mut here, mut last) = (RECT::default(), RECT::default(), RECT::default());
+    if GetMenuItemRect(none, m, 0, &mut first) == 0 || GetMenuItemRect(none, m, own, &mut here) == 0 || GetMenuItemRect(none, m, count - 1, &mut last) == 0 { return; }
+    let (r, d) = (di.rcItem, if winrust_common::style::style().square() { 0 } else { sc(16) });
+    let (top, bottom) = (r.top - (here.top - first.top), r.top + (last.bottom - here.top));
+    let pen = CreatePen(PS_SOLID, 1, winrust_common::style::mix(pal().bg, pal().text, 0.16));
+    let (old_pen, old_brush) = (SelectObject(di.hDC, pen as _), SelectObject(di.hDC, GetStockObject(NULL_BRUSH)));
+    let saved = SaveDC(di.hDC);
+    IntersectClipRect(di.hDC, r.left, r.top, r.right, r.bottom);
+    RoundRect(di.hDC, r.left, top, r.right, bottom, d, d);
+    RestoreDC(di.hDC, saved);
+    SelectObject(di.hDC, old_pen);
+    SelectObject(di.hDC, old_brush);
+    DeleteObject(pen as _);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

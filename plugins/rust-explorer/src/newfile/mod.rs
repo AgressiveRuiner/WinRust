@@ -167,6 +167,18 @@ impl Choices {
         }
         true
     }
+
+    /// The same for a view that is not ours (desk_menu): makes the item in `dir` and says what came. None: not a row of this menu.
+    pub(super) fn make(&self, h: HWND, id: i32, dir: &PathBuf) -> Option<Option<PathBuf>> {
+        match id {
+            NEW_TYPE_ID => { unsafe { add_type_dialog(h) }; Some(None) }
+            NEW_SHORTCUT_ID => Some(unsafe { shortcut::ask(h, dir) }),
+            _ => {
+                let kind = self.kinds.get(usize::try_from(id - NEW_ID).ok()?)?;
+                Some(create_kind(dir, kind).map(|name| dir.join(name)))
+            }
+        }
+    }
 }
 
 /// Creates the entry in `dir` (with a free name if one is taken) and returns its name, as `new_entry` does.

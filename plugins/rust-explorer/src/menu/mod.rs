@@ -9,6 +9,7 @@ pub(crate) mod assets;
 mod chrome; // custom frame padding and rounded-region trim
 
 mod draw;
+mod hues; // the colours of the glyphs
 pub use draw::message;
 #[repr(C)]
 struct Entry {
@@ -33,7 +34,10 @@ thread_local! {
     static ITEMS: RefCell<Vec<Box<Entry>>> = const { RefCell::new(Vec::new()) }; // alive until the menu is destroyed
     static SHELL_ROOT: Cell<HMENU> = const { Cell::new(ptr::null_mut()) };
     static POPUP_SCALE: Cell<Option<f32>> = const { Cell::new(None) };
+    static ONE_LOOK: Cell<bool> = const { Cell::new(false) };
 }
+
+fn one_look() -> bool { ONE_LOOK.get() }
 
 fn sc(v: i32) -> i32 { (v as f32 * POPUP_SCALE.get().unwrap_or_else(crate::ui::scale)).round() as i32 }
 
@@ -109,6 +113,7 @@ pub unsafe fn track(h: HWND, m: HMENU) -> i32 {
 
 pub unsafe fn track_at(h: HWND, m: HMENU, at: Option<POINT>) -> i32 {
     chrome::prepare(m);
+    ONE_LOOK.set(hues::switched_on());
     let bg = CreateSolidBrush(pal().bg);
     let mut info: MENUINFO = std::mem::zeroed();
     info.cbSize = size_of::<MENUINFO>() as u32;

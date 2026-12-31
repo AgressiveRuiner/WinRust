@@ -124,7 +124,7 @@ fn script_verbs(path: &Path) -> (bool, bool) {
     (matches!(ext.as_str(), "bat" | "cmd" | "exe" | "msc"), script)
 }
 
-fn run_verb(h: HWND, path: &Path, verb: &str) {
+pub(super) fn run_verb(h: HWND, path: &Path, verb: &str) {
     let (f, v) = (w(&path.to_string_lossy()), w(verb));
     let dir = path.parent().map(|d| w(&d.to_string_lossy()));
     let mut sei: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };

@@ -150,6 +150,7 @@ pub unsafe fn message(h: HWND, msg: u32, lp: LPARAM) -> bool {
     SetBkMode(dc, TRANSPARENT as i32);
     SetBkColor(dc, pal().bg);
     fill(dc, r, pal().bg, 0);
+    chrome::outline(di);
     if chrome::is_pad(e) { RestoreDC(dc, saved); return true; }
     if e.sep {
         let y = (r.bottom - sc(5)).max(r.top);
@@ -170,7 +171,7 @@ pub unsafe fn message(h: HWND, msg: u32, lp: LPARAM) -> bool {
     let icon = RECT { left: r.left + sc(EDGE), right: r.left + sc(EDGE + ICON_SLOT), ..r };
     let bitmap = e.icon.as_ref().map_or(e.bitmap, super::assets::Icon::bitmap);
     if !bitmap.is_null() { bitmap_icon(dc, bitmap, icon); }
-    else { text(dc, e.glyph, icon, if e.off { ink } else { pal().dim }, DT_CENTER); }
+    else { text(dc, e.glyph, icon, if e.off { ink } else { super::hues::ink(e.glyph, pal().bg).unwrap_or(pal().dim) }, DT_CENTER); }
     let right = RECT { left: r.right - sc(EDGE + ICON_SLOT), right: r.right - sc(EDGE), ..r };
     let checked = e.checked || di.itemState & ODS_CHECKED != 0;
     let checkmark = e.checkmarks[checked as usize];

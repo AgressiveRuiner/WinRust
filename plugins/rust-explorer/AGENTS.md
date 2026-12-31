@@ -11,6 +11,7 @@ The file manager, Recycle Bin and desktop. `main.rs` wires modules, re-exports s
 | `checksum.rs` | "SHA-256 checksum" of one file: progress, result and the comparison with the checksum on the clipboard, in one task dialog on its own thread. |
 | `clipcue.rs` | the cue on files waiting on the clipboard (#681): cut = dimmed icon, copy = outline. |
 | `desk/` | desktop icon layout, drag-and-drop and Wallpaper Engine host. |
+| `desk_menu/` | `--desk-menu`: our menu on the desktop that Explorer keeps (`hook.rs` catches the right click, `view.rs` talks to Explorer's view, `background.rs`, `items.rs`); a process of its own, kept alive by `--folders`. |
 | `desk_alpha/` | Unified Windows 11-style 32-bit ARGB desktop compositor (`mod.rs`, `font.rs`, `label.rs`, `render.rs`, `input.rs`). |
 | `desk_icons.rs` | High-DPI desktop shell icon extraction (SHIL_LARGE / EXTRALARGE / JUMBO with GDI+ bicubic scaling) and translucent drag ghost bitmaps. |
 | `desk_metrics.rs` | Desktop icon metrics: the icon size, the grid cell and the label font, in DIP. |
