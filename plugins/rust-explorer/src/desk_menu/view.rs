@@ -136,7 +136,7 @@ impl View {
         false
     }
 
-    /// Ctrl + `key` for the desktop, where Explorer has no other way in: undo and paste.
+    /// Ctrl + `key` for the desktop, where Explorer has no other way in: undo and the clipboard.
     pub(super) fn ctrl(&self, key: u8) {
         if !self.focus() { return; }
         let of = |vk: u16, up: bool| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } } };

@@ -33,8 +33,8 @@ pub(super) unsafe fn open(h: HWND, view: &View, at: POINT) -> bool {
         0 => return false,
         id if share::is_share_id(id) => _ = share::execute(h, id, &shares, &paths),
         MENU_OPEN => told(view.verb(None)),
-        MENU_CUT => { told(view.verb(Some(c"cut"))); return false; }
-        MENU_COPY => { told(view.verb(Some(c"copy"))); return false; }
+        MENU_CUT => view.ctrl(b'X'), // the verbs "cut" and "copy" leave the clipboard empty from another process
+        MENU_COPY => view.ctrl(b'C'),
         MENU_DELETE => { view.focus(); told(view.verb(Some(c"delete"))); }
         MENU_RENAME => told(view.rename()),
         MENU_MORE => return shell(h, view, &paths, at),
