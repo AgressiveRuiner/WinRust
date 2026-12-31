@@ -45,8 +45,24 @@ fn find() -> HWND { unsafe { FindWindowW(w(CLASS).as_ptr(), ptr::null()) } }
 /// Ends the running one in order (`--folders` ends, or `--desk-menu stop`).
 pub(crate) fn stop() {
     let h = find();
-    if !h.is_null() { unsafe { PostMessageW(h, WM_CLOSE, 0, 0); } }
+    if !h.is_null() { unsafe { close_menus(h); PostMessageW(h, WM_CLOSE, 0, 0); } }
 }
+
+/// Closes whatever menu `h`'s process has up. The shell's own menu ("Show more options", the Recycle Bin) belongs to a window
+/// of another thread, and `h`'s thread waits for that one and reads nothing meanwhile: it has to be told by itself.
+unsafe fn close_menus(h: HWND) { unsafe {
+    let (mut pid, mut shell) = (0, ptr::null_mut());
+    GetWindowThreadProcessId(h, &mut pid);
+    let class = w("RxShellMenuHost");
+    loop {
+        shell = FindWindowExW(ptr::null_mut(), shell, class.as_ptr(), ptr::null());
+        if shell.is_null() { break; }
+        let mut of = 0;
+        GetWindowThreadProcessId(shell, &mut of);
+        if of == pid { PostMessageW(shell, WM_CANCELMODE, 0, 0); }
+    }
+    PostMessageW(h, WM_CANCELMODE, 0, 0);
+} }
 
 pub(crate) fn run() {
     if winrust_common::launch::args().nth(2).as_deref() == Some("stop") { return stop(); }
@@ -102,14 +118,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
 /// A click while a menu is up closes that one first; the new one follows from the loop below.
 unsafe fn ask(h: HWND, spot: Spot) { unsafe {
     NEXT.set(Some(spot));
-    if OPEN.get() {
-        SendMessageW(h, WM_CANCELMODE, 0, 0);
-        let shell = FindWindowW(w("RxShellMenuHost").as_ptr(), ptr::null()); // "Show more options" has a window of its own
-        if !shell.is_null() { PostMessageW(shell, WM_CANCELMODE, 0, 0); }
-        return;
-    }
+    if OPEN.get() { return close_menus(h); }
     OPEN.set(true);
+    hook::menu_up(true);
     while let Some(spot) = NEXT.take() { show(h, spot); }
+    hook::menu_up(false);
     OPEN.set(false);
 } }
 

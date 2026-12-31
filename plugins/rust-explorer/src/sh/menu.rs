@@ -210,7 +210,8 @@ pub(super) fn show_target(h: *mut c_void, target: MenuTarget, extra: &[(u32, &st
             let _guard = MenuMessagesGuard::set(msg.or_else(|| cm.cast::<IContextMenu2>().ok().map(MenuMessages::Native)));
 
             ready_w.store(true, Relaxed);
-            let _ = SetForegroundWindow(host);
+            // the desktop's menu answers a click that never reached us, so Windows may refuse us the front
+            if crate::desk_menu::active() { winrust_common::fg::force(host_raw); } else { let _ = SetForegroundWindow(host); }
             let id = TrackPopupMenuEx(menu, TPM_RETURNCMD.0 | TPM_RIGHTBUTTON.0, pt.x, pt.y, host, None).0;
             let _ = PostMessageW(Some(host), WM_NULL, WPARAM(0), LPARAM(0));
             drop(_guard);

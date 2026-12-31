@@ -13,6 +13,8 @@ static OWNER: AtomicIsize = AtomicIsize::new(0);
 static THREAD: AtomicU32 = AtomicU32::new(0);
 /// A click was sent to the window and not taken up yet: it is busy or hangs, so the next one is Explorer's.
 static WAITING: AtomicBool = AtomicBool::new(false);
+/// A menu of ours is up. Windows closes it by a click elsewhere only when its owner got to the front, which can fail.
+static MENU: AtomicBool = AtomicBool::new(false);
 
 thread_local! { static DOWN: Cell<Option<(i32, i32)>> = const { Cell::new(None) }; }
 
@@ -40,6 +42,10 @@ unsafe fn on_desktop(p: POINT) -> bool { unsafe {
 
 unsafe extern "system" fn hook(n: i32, wp: WPARAM, lp: LPARAM) -> LRESULT { unsafe {
     let msg = wp as u32;
+    if n >= 0 && MENU.load(Relaxed) && matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) {
+        let e = &*(lp as *const MSLLHOOKSTRUCT);
+        if class_of(WindowFromPoint(e.pt)) != "#32768" { close_menus(OWNER.load(Relaxed) as HWND); }
+    }
     if n >= 0 && (msg == WM_RBUTTONDOWN || DOWN.get().is_some()) {
         let e = &*(lp as *const MSLLHOOKSTRUCT);
         if e.dwExtraInfo != OURS {
@@ -66,6 +72,8 @@ unsafe fn send(buttons: &[u32]) {
     let input: Vec<INPUT> = buttons.iter().map(|&b| INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, dwFlags: b, time: 0, dwExtraInfo: OURS } } }).collect();
     unsafe { SendInput(input.len() as u32, input.as_ptr(), size_of::<INPUT>() as i32) };
 }
+
+pub(super) fn menu_up(on: bool) { MENU.store(on, Relaxed); }
 
 /// The window took the click up.
 pub(super) fn taken() { WAITING.store(false, Relaxed); }
