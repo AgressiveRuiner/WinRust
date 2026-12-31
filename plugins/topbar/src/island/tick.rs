@@ -45,6 +45,7 @@ pub(super) unsafe fn watch(t: u64) {
     let name = OUTPUT_NAME.with_borrow(Clone::clone);
     let (pct, ac) = BAT.get();
     let bright = ST.with_borrow(|s| t.saturating_sub(s.last_bright) >= 500).then(crate::fly::brightness_fast);
+    let mut answered = false;
     ST.with_borrow_mut(|s| {
         let open = s.hover || s.pinned; // an open island shows these in its own buttons
         if let Some(v) = vol {
@@ -59,6 +60,7 @@ pub(super) unsafe fn watch(t: u64) {
                 } else {
                     s.answer(vol_glyph(v.0), String::new(), v.0, 1600);
                 }
+                answered = true;
             }
             s.vol = Some(v);
         }
@@ -77,6 +79,7 @@ pub(super) unsafe fn watch(t: u64) {
                 Some(b) => {
                     if s.bright.is_some_and(|old| old != b) && !open && !plugged {
                         s.answer(G_SUN, String::new(), b, 1600);
+                        answered = true;
                     }
                     s.bright = Some(b);
                 }
@@ -88,6 +91,9 @@ pub(super) unsafe fn watch(t: u64) {
             }
         }
     });
+    if answered {
+        crate::win_osd::sync(); // after the borrow: it sends messages to Explorer's window
+    }
 }
 
 /// One frame: the spring, the fade, the window's place, the drawing; returns whether anything still moves.

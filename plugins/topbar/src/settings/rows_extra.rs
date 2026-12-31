@@ -189,6 +189,10 @@ pub(super) unsafe fn island_rows() -> Vec<Row> {
             flip(Opt::IslandNoPs5);
             island::update();
         }),
+        toggle(t!("Прятать полоску громкости и яркости Windows", "Hide Windows' own volume and brightness flyout", uk: "Ховати смужку гучності та яскравості Windows"), crate::opt(Opt::WindowsOsd) == 0, || {
+            flip(Opt::WindowsOsd);
+            island::update();
+        }),
                 choice(t!("Размер уведомлений", "Alert size", ar: "حجم التنبيه", zh: "提醒弹出大小", tw: "提醒大小", ja: "通知のサイズ", pt: "Tamanho do alerta", cs: "Velikost upozornění", es: "Tamaño del aviso", de: "Hinweisgröße", fr: "Taille des alertes", tr: "Uyarı boyutu", ko: "알림 크기", uk: "Розмір сповіщень"), &sizes, crate::opt(Opt::IslandAlertSize), |value| {
                     crate::set_opt(Opt::IslandAlertSize, value);
                     island::preview_size(value);

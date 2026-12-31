@@ -4,6 +4,7 @@ use super::*;
 
 /// Creates the window once (on the bar's thread) and shows or hides it for the setting. Safe to call any time.
 pub(crate) unsafe fn update() {
+    crate::win_osd::sync();
     if !on() {
         ST.with_borrow_mut(|s| (s.pinned, s.hover) = (false, false));
         agent::CAN_SHOW.store(false, Relaxed);

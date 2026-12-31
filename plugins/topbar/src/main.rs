@@ -128,6 +128,7 @@ mod bar_proc;
 mod bar_timer;
 mod bar_input;
 mod startup;
+mod win_osd; // Windows' own volume and brightness flyout stays away
 mod start_program; // the program Start opens instead of ours
 #[cfg(test)]
 mod main_tests;
